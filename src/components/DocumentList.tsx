@@ -1,0 +1,104 @@
+import React from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { FileText, Trash, Clock } from '@phosphor-icons/react'
+import { Document } from '@/types'
+import { formatFileSize, formatDate } from '@/lib/rag'
+
+interface DocumentListProps {
+  documents: Document[]
+  onDeleteDocument: (documentId: string) => void
+}
+
+export function DocumentList({ documents, onDeleteDocument }: DocumentListProps) {
+  if (documents.length === 0) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center">
+          <FileText size={48} className="mx-auto mb-4 text-muted-foreground" />
+          <h3 className="text-lg font-semibold mb-2">No documents uploaded</h3>
+          <p className="text-muted-foreground">
+            Upload your first document to start building your knowledge base
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Knowledge Base</h2>
+        <Badge variant="secondary">
+          {documents.length} document{documents.length !== 1 ? 's' : ''}
+        </Badge>
+      </div>
+      
+      {documents.map((document) => (
+        <Card key={document.id}>
+          <CardHeader className="pb-3">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <FileText size={20} className="text-primary mt-0.5" />
+                <div>
+                  <CardTitle className="text-base">{document.name}</CardTitle>
+                  <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
+                    <span>{formatFileSize(document.size)}</span>
+                    <span className="flex items-center gap-1">
+                      <Clock size={14} />
+                      {formatDate(document.uploadedAt)}
+                    </span>
+                    <Badge variant="outline" className="text-xs">
+                      {document.chunks.length} chunk{document.chunks.length !== 1 ? 's' : ''}
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+              
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onDeleteDocument(document.id)}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash size={16} />
+              </Button>
+            </div>
+          </CardHeader>
+          
+          <CardContent className="pt-0">
+            <Accordion type="single" collapsible>
+              <AccordionItem value="chunks" className="border-none">
+                <AccordionTrigger className="text-sm text-muted-foreground hover:no-underline py-2">
+                  View document chunks
+                </AccordionTrigger>
+                <AccordionContent>
+                  <div className="space-y-3 mt-2">
+                    {document.chunks.map((chunk, index) => (
+                      <div key={chunk.id} className="p-3 bg-muted rounded-lg">
+                        <div className="flex items-center justify-between mb-2">
+                          <Badge variant="outline" className="text-xs">
+                            Chunk {index + 1}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {chunk.content.length} characters
+                          </span>
+                        </div>
+                        <p className="text-sm font-mono leading-relaxed">
+                          {chunk.content.substring(0, 200)}
+                          {chunk.content.length > 200 && '...'}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
