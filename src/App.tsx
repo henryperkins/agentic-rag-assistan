@@ -1,20 +1,40 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useKV } from '@github/spark/hooks'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DocumentUpload } from '@/components/DocumentUpload'
 import { DocumentList } from '@/components/DocumentList'
 import { QueryInterface } from '@/components/QueryInterface'
-import { Document } from '@/types'
-import { Brain, FileText, ChatCircle } from '@phosphor-icons/react'
+import { AzureConfiguration } from '@/components/AzureConfiguration'
+import { Document, AzureConfig } from '@/types'
+import { Brain, FileText, ChatCircle, CloudArrowUp } from '@phosphor-icons/react'
+import { azureServiceManager } from '@/lib/azure-service-manager'
 
 function App() {
   const [documents, setDocuments] = useKV<Document[]>('rag-documents', [])
+  const [azureConfig] = useKV<AzureConfig | null>('azure-config', null)
+
+  useEffect(() => {
+    // Initialize Azure services if config exists
+    if (azureConfig) {
+      azureServiceManager.initialize(azureConfig).catch(console.error)
+    }
+  }, [azureConfig])
 
   const handleDocumentUploaded = (newDocument: Document) => {
     setDocuments((prev = []) => [...prev, newDocument])
   }
 
-  const handleDeleteDocument = (documentId: string) => {
+  const handleDeleteDocument = async (documentId: string) => {
+    // Delete from Azure Search if configured
+    if (azureServiceManager.isConfigured()) {
+      try {
+        await azureServiceManager.deleteDocumentFromAzure(documentId)
+      } catch (error) {
+        console.error('Failed to delete from Azure:', error)
+      }
+    }
+
+    // Remove from local storage
     setDocuments((prev = []) => prev.filter(doc => doc.id !== documentId))
   }
 
@@ -32,7 +52,7 @@ function App() {
         </div>
 
         <Tabs defaultValue="query" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 max-w-md">
+          <TabsList className="grid w-full grid-cols-4 max-w-2xl">
             <TabsTrigger value="query" className="flex items-center gap-2">
               <ChatCircle size={16} />
               Query
@@ -44,6 +64,10 @@ function App() {
             <TabsTrigger value="knowledge" className="flex items-center gap-2">
               <Brain size={16} />
               Knowledge
+            </TabsTrigger>
+            <TabsTrigger value="azure" className="flex items-center gap-2">
+              <CloudArrowUp size={16} />
+              Azure
             </TabsTrigger>
           </TabsList>
 
@@ -60,6 +84,10 @@ function App() {
               documents={documents || []} 
               onDeleteDocument={handleDeleteDocument}
             />
+          </TabsContent>
+
+          <TabsContent value="azure" className="space-y-6">
+            <AzureConfiguration />
           </TabsContent>
         </Tabs>
       </div>

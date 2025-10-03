@@ -6,6 +6,9 @@ export interface Document {
   type: string
   chunks: DocumentChunk[]
   processed: boolean
+  azureIndexed?: boolean
+  processingStatus?: 'pending' | 'processing' | 'completed' | 'error'
+  errorMessage?: string
 }
 
 export interface DocumentChunk {
@@ -14,6 +17,8 @@ export interface DocumentChunk {
   documentId: string
   chunkIndex: number
   embedding?: number[]
+  azureEmbedding?: number[]
+  vectorId?: string
 }
 
 export interface QueryResponse {
@@ -23,6 +28,7 @@ export interface QueryResponse {
   sources: Source[]
   timestamp: string
   processing: boolean
+  azureUsed?: boolean
 }
 
 export interface Source {
@@ -31,6 +37,7 @@ export interface Source {
   chunkId: string
   content: string
   relevanceScore: number
+  azureScore?: number
 }
 
 export interface ChatMessage {
@@ -39,4 +46,46 @@ export interface ChatMessage {
   content: string
   timestamp: string
   sources?: Source[]
+  azureUsed?: boolean
+}
+
+export interface AzureConfig {
+  openai: {
+    endpoint: string
+    apiKey: string
+    deploymentName: string
+    embeddingDeploymentName: string
+    apiVersion: string
+  }
+  search: {
+    endpoint: string
+    apiKey: string
+    indexName: string
+    apiVersion: string
+  }
+}
+
+export interface AzureConnectionStatus {
+  openai: 'connected' | 'disconnected' | 'error' | 'testing'
+  search: 'connected' | 'disconnected' | 'error' | 'testing'
+  lastTested?: string
+  errors?: {
+    openai?: string
+    search?: string
+  }
+}
+
+export interface AzureSearchDocument {
+  id: string
+  content: string
+  contentVector: number[]
+  documentId: string
+  documentName: string
+  chunkIndex: number
+  metadata?: Record<string, any>
+}
+
+export interface AzureSearchResult {
+  value: AzureSearchDocument[]
+  count?: number
 }

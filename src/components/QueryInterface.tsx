@@ -32,7 +32,7 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
     setLoading(true)
 
     try {
-      const sources = findRelevantChunks(query, documents)
+      const sources = await findRelevantChunks(query, documents)
       const response = await generateResponse(query, sources)
 
       const assistantMessage: ChatMessage = {
@@ -40,7 +40,8 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
         type: 'assistant',
         content: response,
         timestamp: new Date().toISOString(),
-        sources: sources.length > 0 ? sources : undefined
+        sources: sources.length > 0 ? sources : undefined,
+        azureUsed: sources.some(s => s.azureScore !== undefined)
       }
 
       setMessages(prev => [...prev, assistantMessage])

@@ -1,37 +1,53 @@
 import { Document, DocumentChunk, Source } from '@/types'
+import { azureServiceManager } from './azure-service-manager'
 
 export function chunkDocument(content: string, documentId: string, maxChunkSize: number = 1000): DocumentChunk[] {
-  const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 0)
+  // Split by sentences and paragraphs for better semantic chunks
+  const paragraphs = content.split(/\n\s*\n/).filter(p => p.trim().length > 0)
   const chunks: DocumentChunk[] = []
-  let currentChunk = ''
   let chunkIndex = 0
 
-  for (const sentence of sentences) {
-    const trimmedSentence = sentence.trim()
-    if (currentChunk.length + trimmedSentence.length > maxChunkSize && currentChunk.length > 0) {
+  for (const paragraph of paragraphs) {
+    const sentences = paragraph.split(/[.!?]+/).filter(s => s.trim().length > 0)
+    let currentChunk = ''
+
+    for (const sentence of sentences) {
+      const trimmedSentence = sentence.trim()
+      const proposedChunk = currentChunk + (currentChunk ? '. ' : '') + trimmedSentence
+
+      if (proposedChunk.length > maxChunkSize && currentChunk.length > 0) {
+        // Save current chunk and start new one
+        chunks.push({
+          id: `${documentId}-chunk-${chunkIndex}`,
+          content: currentChunk.trim(),
+          documentId,
+          chunkIndex
+        })
+        currentChunk = trimmedSentence
+        chunkIndex++
+      } else {
+        currentChunk = proposedChunk
+      }
+    }
+
+    // Add remaining content as a chunk
+    if (currentChunk.trim()) {
       chunks.push({
         id: `${documentId}-chunk-${chunkIndex}`,
         content: currentChunk.trim(),
         documentId,
         chunkIndex
       })
-      currentChunk = trimmedSentence
       chunkIndex++
-    } else {
-      currentChunk += (currentChunk ? '. ' : '') + trimmedSentence
     }
   }
 
-  if (currentChunk.trim()) {
-    chunks.push({
-      id: `${documentId}-chunk-${chunkIndex}`,
-      content: currentChunk.trim(),
-      documentId,
-      chunkIndex
-    })
-  }
-
-  return chunks
+  return chunks.length > 0 ? chunks : [{
+    id: `${documentId}-chunk-0`,
+    content: content.trim(),
+    documentId,
+    chunkIndex: 0
+  }]
 }
 
 export function calculateSimilarity(query: string, chunk: DocumentChunk): number {
@@ -47,7 +63,24 @@ export function calculateSimilarity(query: string, chunk: DocumentChunk): number
   return intersection.size / union.size
 }
 
-export function findRelevantChunks(query: string, documents: Document[], maxResults: number = 5): Source[] {
+export async function findRelevantChunks(query: string, documents: Document[], maxResults: number = 5): Promise<Source[]> {
+  // Try Azure search first if configured
+  if (azureServiceManager.isConfigured()) {
+    try {
+      const azureSources = await azureServiceManager.searchWithAzure(query, true)
+      if (azureSources.length > 0) {
+        return azureSources.slice(0, maxResults)
+      }
+    } catch (error) {
+      console.warn('Azure search failed, falling back to local search:', error)
+    }
+  }
+
+  // Fallback to local similarity search
+  return findRelevantChunksLocal(query, documents, maxResults)
+}
+
+export function findRelevantChunksLocal(query: string, documents: Document[], maxResults: number = 5): Source[] {
   const allChunks: Array<{ chunk: DocumentChunk; document: Document }> = []
   
   documents.forEach(doc => {
@@ -78,6 +111,16 @@ export async function generateResponse(query: string, sources: Source[]): Promis
     return "I don't have enough relevant information in the knowledge base to answer your question. Please try uploading more documents or rephrasing your query."
   }
 
+  // Try Azure OpenAI first if configured
+  if (azureServiceManager.isConfigured()) {
+    try {
+      return await azureServiceManager.generateResponseWithAzure(query, sources)
+    } catch (error) {
+      console.warn('Azure completion failed, falling back to Spark LLM:', error)
+    }
+  }
+
+  // Fallback to Spark LLM
   const context = sources
     .map((source, index) => `[${index + 1}] ${source.content}`)
     .join('\n\n')

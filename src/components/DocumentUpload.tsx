@@ -1,40 +1,107 @@
 import React, { useState, useCallback } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { FileText, Upload, X } from '@phosphor-icons/react'
+import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
+import { FileText, Upload, X, CloudArrowUp, CheckCircle, XCircle } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { Document } from '@/types'
 import { chunkDocument } from '@/lib/rag'
+import { azureServiceManager } from '@/lib/azure-service-manager'
 
 interface DocumentUploadProps {
   onDocumentUploaded: (document: Document) => void
 }
 
+interface UploadProgress {
+  fileName: string
+  progress: number
+  status: 'processing' | 'embedding' | 'indexing' | 'completed' | 'error'
+  error?: string
+}
+
 export function DocumentUpload({ onDocumentUploaded }: DocumentUploadProps) {
   const [dragActive, setDragActive] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
+
+  const processFile = async (file: File): Promise<Document> => {
+    const documentId = `doc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    
+    // Update progress
+    const updateProgress = (progress: number, status: UploadProgress['status'], error?: string) => {
+      setUploadProgress(prev => 
+        prev.map(p => 
+          p.fileName === file.name 
+            ? { ...p, progress, status, error }
+            : p
+        )
+      )
+    }
+
+    updateProgress(10, 'processing')
+
+    try {
+      const content = await file.text()
+      updateProgress(25, 'processing')
+
+      const chunks = chunkDocument(content, documentId)
+      updateProgress(40, 'processing')
+
+      const document: Document = {
+        id: documentId,
+        name: file.name,
+        size: file.size,
+        uploadedAt: new Date().toISOString(),
+        type: file.type || 'text/plain',
+        chunks,
+        processed: true,
+        processingStatus: 'pending'
+      }
+
+      // Try Azure processing if configured
+      if (azureServiceManager.isConfigured()) {
+        updateProgress(50, 'embedding')
+        const azureDocument = await azureServiceManager.processDocumentWithAzure(document)
+        
+        if (azureDocument.processingStatus === 'completed') {
+          updateProgress(90, 'indexing')
+          // Brief delay to show indexing status
+          await new Promise(resolve => setTimeout(resolve, 500))
+          updateProgress(100, 'completed')
+          return azureDocument
+        } else {
+          updateProgress(100, 'error', azureDocument.errorMessage)
+          return azureDocument
+        }
+      } else {
+        updateProgress(100, 'completed')
+        return document
+      }
+    } catch (error) {
+      updateProgress(100, 'error', error instanceof Error ? error.message : 'Unknown error')
+      throw error
+    }
+  }
 
   const handleFiles = useCallback(async (files: FileList) => {
     setUploading(true)
     
+    // Initialize progress tracking
+    const initialProgress = Array.from(files).map(file => ({
+      fileName: file.name,
+      progress: 0,
+      status: 'processing' as const
+    }))
+    setUploadProgress(initialProgress)
+
+    const processedDocuments: Document[] = []
+
     for (const file of Array.from(files)) {
       if (file.type === 'text/plain' || file.type === 'application/pdf' || file.name.endsWith('.md')) {
         try {
-          const content = await file.text()
-          const documentId = `doc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-          
-          const chunks = chunkDocument(content, documentId)
-          
-          const document: Document = {
-            id: documentId,
-            name: file.name,
-            size: file.size,
-            uploadedAt: new Date().toISOString(),
-            type: file.type || 'text/plain',
-            chunks,
-            processed: true
-          }
-          
+          const document = await processFile(file)
+          processedDocuments.push(document)
           onDocumentUploaded(document)
         } catch (error) {
           console.error('Error processing file:', error)
@@ -42,8 +109,43 @@ export function DocumentUpload({ onDocumentUploaded }: DocumentUploadProps) {
       }
     }
     
-    setUploading(false)
+    // Clear progress after a delay
+    setTimeout(() => {
+      setUploadProgress([])
+      setUploading(false)
+    }, 2000)
   }, [onDocumentUploaded])
+
+  const getStatusIcon = (status: UploadProgress['status']) => {
+    switch (status) {
+      case 'completed':
+        return <CheckCircle className="text-green-500" size={16} />
+      case 'error':
+        return <XCircle className="text-red-500" size={16} />
+      case 'embedding':
+      case 'indexing':
+        return <CloudArrowUp className="text-blue-500" size={16} />
+      default:
+        return <FileText className="text-muted-foreground" size={16} />
+    }
+  }
+
+  const getStatusText = (status: UploadProgress['status']) => {
+    switch (status) {
+      case 'processing':
+        return 'Processing content'
+      case 'embedding':
+        return 'Generating embeddings'
+      case 'indexing':
+        return 'Indexing in Azure'
+      case 'completed':
+        return 'Completed'
+      case 'error':
+        return 'Error'
+      default:
+        return 'Processing'
+    }
+  }
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault()
@@ -73,56 +175,99 @@ export function DocumentUpload({ onDocumentUploaded }: DocumentUploadProps) {
   }, [handleFiles])
 
   return (
-    <Card className={cn(
-      "border-dashed border-2 transition-colors cursor-pointer",
-      dragActive ? "border-accent bg-accent/5" : "border-border hover:border-accent/50"
-    )}>
-      <CardContent className="p-8">
-        <div
-          className="text-center"
-          onDragEnter={handleDrag}
-          onDragLeave={handleDrag}
-          onDragOver={handleDrag}
-          onDrop={handleDrop}
-        >
-          <div className="mx-auto w-12 h-12 mb-4 text-muted-foreground">
-            {uploading ? (
-              <div className="animate-spin w-12 h-12 border-2 border-accent border-t-transparent rounded-full" />
-            ) : (
-              <Upload size={48} />
-            )}
+    <div className="space-y-6">
+      <Card className={cn(
+        "border-dashed border-2 transition-colors cursor-pointer",
+        dragActive ? "border-accent bg-accent/5" : "border-border hover:border-accent/50"
+      )}>
+        <CardContent className="p-8">
+          <div
+            className="text-center"
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+          >
+            <div className="mx-auto w-12 h-12 mb-4 text-muted-foreground">
+              {uploading ? (
+                <div className="animate-spin w-12 h-12 border-2 border-accent border-t-transparent rounded-full" />
+              ) : (
+                <Upload size={48} />
+              )}
+            </div>
+            
+            <h3 className="text-lg font-semibold mb-2">
+              {uploading ? 'Processing documents...' : 'Upload Documents'}
+            </h3>
+            
+            <p className="text-muted-foreground mb-4">
+              Drag and drop files here, or click to select
+            </p>
+            
+            <p className="text-sm text-muted-foreground mb-6">
+              Supports: .txt, .md, .pdf files
+              {azureServiceManager.isConfigured() && (
+                <Badge variant="outline" className="ml-2">
+                  <CloudArrowUp size={12} className="mr-1" />
+                  Azure Enhanced
+                </Badge>
+              )}
+            </p>
+            
+            <input
+              type="file"
+              multiple
+              accept=".txt,.md,.pdf,text/plain,application/pdf"
+              onChange={handleChange}
+              className="hidden"
+              id="file-upload"
+              disabled={uploading}
+            />
+            
+            <Button asChild disabled={uploading}>
+              <label htmlFor="file-upload" className="cursor-pointer">
+                <FileText className="mr-2" size={16} />
+                Select Files
+              </label>
+            </Button>
           </div>
-          
-          <h3 className="text-lg font-semibold mb-2">
-            {uploading ? 'Processing documents...' : 'Upload Documents'}
-          </h3>
-          
-          <p className="text-muted-foreground mb-4">
-            Drag and drop files here, or click to select
-          </p>
-          
-          <p className="text-sm text-muted-foreground mb-6">
-            Supports: .txt, .md, .pdf files
-          </p>
-          
-          <input
-            type="file"
-            multiple
-            accept=".txt,.md,.pdf,text/plain,application/pdf"
-            onChange={handleChange}
-            className="hidden"
-            id="file-upload"
-            disabled={uploading}
-          />
-          
-          <Button asChild disabled={uploading}>
-            <label htmlFor="file-upload" className="cursor-pointer">
-              <FileText className="mr-2" size={16} />
-              Select Files
-            </label>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+
+      {uploadProgress.length > 0 && (
+        <Card>
+          <CardContent className="p-4">
+            <h4 className="font-medium mb-4">Upload Progress</h4>
+            <div className="space-y-4">
+              {uploadProgress.map((progress) => (
+                <div key={progress.fileName} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {getStatusIcon(progress.status)}
+                      <span className="text-sm font-medium">{progress.fileName}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {getStatusText(progress.status)}
+                      </span>
+                      <Badge 
+                        variant={progress.status === 'completed' ? 'default' : progress.status === 'error' ? 'destructive' : 'secondary'}
+                        className="text-xs"
+                      >
+                        {progress.progress}%
+                      </Badge>
+                    </div>
+                  </div>
+                  <Progress value={progress.progress} className="h-2" />
+                  {progress.error && (
+                    <p className="text-xs text-red-500">{progress.error}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   )
 }

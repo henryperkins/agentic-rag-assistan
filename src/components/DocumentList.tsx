@@ -3,9 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { FileText, Trash, Clock } from '@phosphor-icons/react'
+import { FileText, Trash, Clock, CloudArrowUp, CheckCircle, XCircle, CircleNotch } from '@phosphor-icons/react'
 import { Document } from '@/types'
 import { formatFileSize, formatDate } from '@/lib/rag'
+import { azureServiceManager } from '@/lib/azure-service-manager'
 
 interface DocumentListProps {
   documents: Document[]
@@ -13,6 +14,48 @@ interface DocumentListProps {
 }
 
 export function DocumentList({ documents, onDeleteDocument }: DocumentListProps) {
+  const getProcessingStatusBadge = (document: Document) => {
+    if (!azureServiceManager.isConfigured()) {
+      return (
+        <Badge variant="secondary" className="text-xs">
+          <FileText size={12} className="mr-1" />
+          Local
+        </Badge>
+      )
+    }
+
+    switch (document.processingStatus) {
+      case 'processing':
+        return (
+          <Badge variant="secondary" className="text-xs">
+            <CircleNotch size={12} className="mr-1 animate-spin" />
+            Processing
+          </Badge>
+        )
+      case 'completed':
+        return (
+          <Badge variant="default" className="text-xs">
+            <CloudArrowUp size={12} className="mr-1" />
+            Azure Indexed
+          </Badge>
+        )
+      case 'error':
+        return (
+          <Badge variant="destructive" className="text-xs">
+            <XCircle size={12} className="mr-1" />
+            Error
+          </Badge>
+        )
+      default:
+        return (
+          <Badge variant="outline" className="text-xs">
+            <FileText size={12} className="mr-1" />
+            Basic
+          </Badge>
+        )
+    }
+  }
+
   if (documents.length === 0) {
     return (
       <Card>
@@ -31,9 +74,17 @@ export function DocumentList({ documents, onDeleteDocument }: DocumentListProps)
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Knowledge Base</h2>
-        <Badge variant="secondary">
-          {documents.length} document{documents.length !== 1 ? 's' : ''}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {azureServiceManager.isConfigured() && (
+            <Badge variant="outline" className="text-xs">
+              <CloudArrowUp size={12} className="mr-1" />
+              Azure Enhanced
+            </Badge>
+          )}
+          <Badge variant="secondary">
+            {documents.length} document{documents.length !== 1 ? 's' : ''}
+          </Badge>
+        </div>
       </div>
       
       {documents.map((document) => (
@@ -53,7 +104,13 @@ export function DocumentList({ documents, onDeleteDocument }: DocumentListProps)
                     <Badge variant="outline" className="text-xs">
                       {document.chunks.length} chunk{document.chunks.length !== 1 ? 's' : ''}
                     </Badge>
+                    {getProcessingStatusBadge(document)}
                   </div>
+                  {document.errorMessage && (
+                    <p className="text-xs text-red-500 mt-1">
+                      Error: {document.errorMessage}
+                    </p>
+                  )}
                 </div>
               </div>
               
@@ -79,9 +136,17 @@ export function DocumentList({ documents, onDeleteDocument }: DocumentListProps)
                     {document.chunks.map((chunk, index) => (
                       <div key={chunk.id} className="p-3 bg-muted rounded-lg">
                         <div className="flex items-center justify-between mb-2">
-                          <Badge variant="outline" className="text-xs">
-                            Chunk {index + 1}
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs">
+                              Chunk {index + 1}
+                            </Badge>
+                            {chunk.azureEmbedding && (
+                              <Badge variant="secondary" className="text-xs">
+                                <CloudArrowUp size={10} className="mr-1" />
+                                Embedded
+                              </Badge>
+                            )}
+                          </div>
                           <span className="text-xs text-muted-foreground">
                             {chunk.content.length} characters
                           </span>
