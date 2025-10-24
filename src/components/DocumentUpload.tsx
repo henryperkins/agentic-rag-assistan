@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 import { Document } from '@/types'
 import { intelligentChunkDocument } from '@/lib/rag'
 import { azureServiceManager } from '@/lib/azure-service-manager'
+import { cacheManager } from '@/lib/cache-manager'
+import { embeddingManager } from '@/lib/embedding-manager'
 
 interface DocumentUploadProps {
   onDocumentUploaded: (document: Document) => void
@@ -59,25 +61,38 @@ export function DocumentUpload({ onDocumentUploaded }: DocumentUploadProps) {
         processingStatus: 'pending'
       }
 
-      // Try Azure processing if configured
+      let finalDocument = document
+
       if (azureServiceManager.isConfigured()) {
         updateProgress(50, 'embedding')
-        const azureDocument = await azureServiceManager.processDocumentWithAzure(document)
+        finalDocument = await azureServiceManager.processDocumentWithAzure(document)
         
-        if (azureDocument.processingStatus === 'completed') {
+        if (finalDocument.processingStatus === 'completed') {
           updateProgress(90, 'indexing')
-          // Brief delay to show indexing status
           await new Promise(resolve => setTimeout(resolve, 500))
           updateProgress(100, 'completed')
-          return azureDocument
         } else {
-          updateProgress(100, 'error', azureDocument.errorMessage)
-          return azureDocument
+          updateProgress(100, 'error', finalDocument.errorMessage)
         }
       } else {
         updateProgress(100, 'completed')
-        return document
       }
+
+      await embeddingManager.setMetadata({
+        version: 'v2025.01',
+        lastRefreshed: new Date().toISOString(),
+        checksum: await embeddingManager.calculateChecksum(content),
+        modelVersion: 'text-embedding-ada-002',
+        chunkCount: chunks.length,
+        documentId: finalDocument.id,
+        documentName: finalDocument.name,
+        volatility: 'medium'
+      })
+
+      await cacheManager.invalidateByPrefix('query-expansion')
+      await cacheManager.invalidateByPrefix('rag-query')
+
+      return finalDocument
     } catch (error) {
       updateProgress(100, 'error', error instanceof Error ? error.message : 'Unknown error')
       throw error

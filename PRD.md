@@ -27,11 +27,32 @@ The application implements production-ready agentic RAG patterns including query
 - **Success criteria**: Complex queries answered with information from multiple document sections
 
 ### Query Expansion Agent
-- **Functionality**: Analyze query context and document content to suggest related questions users might want to explore
+- **Functionality**: Analyze query context and document content to suggest related questions users might want to explore, with intelligent caching for performance
 - **Purpose**: Help users discover relevant information and explore the knowledge base more effectively
 - **Trigger**: After response generation (in agentic mode)
-- **Progression**: Response generated → Analyze sources and documents → Generate 4 related questions (clarification/related/deeper/broader) → Display as interactive suggestions
-- **Success criteria**: Relevant suggestions that encourage knowledge exploration; 80%+ user engagement with suggested questions
+- **Progression**: Response generated → Check cache → Analyze sources and documents → Generate 4 related questions (clarification/related/deeper/broader) → Cache results → Display as interactive suggestions
+- **Success criteria**: Relevant suggestions that encourage knowledge exploration; 80%+ user engagement; 90%+ cache hit rate for repeat queries
+
+### Embedding Refresh Management
+- **Functionality**: Metadata-driven incremental and full refresh strategies for document embeddings with version control
+- **Purpose**: Maintain embedding accuracy while minimizing recomputation overhead through intelligent change detection
+- **Trigger**: Manual refresh or scheduled intervals based on document volatility
+- **Progression**: Document analysis → Checksum comparison → Refresh decision (incremental/full) → Update embeddings → Version namespace update → Metadata persistence
+- **Success criteria**: <30s refresh time for changed documents; 95%+ accuracy in change detection; support for versioned rollbacks
+
+### Cache Invalidation System
+- **Functionality**: Multi-strategy cache invalidation using TTL, event-driven triggers, prefix-based clearing, and semantic drift detection
+- **Purpose**: Maintain cache accuracy while maximizing hit rates through intelligent invalidation strategies
+- **Trigger**: Document changes, TTL expiration, version updates, or semantic drift
+- **Progression**: Change event → Strategy selection (TTL/prefix/semantic) → Cache invalidation → Metrics update → User notification
+- **Success criteria**: >80% cache hit rate; <5% stale cache entries; automatic invalidation on document changes
+
+### Scaling Dashboard
+- **Functionality**: Comprehensive monitoring and management interface for embedding refresh and cache performance
+- **Purpose**: Provide visibility into system health and enable manual refresh/cleanup operations
+- **Trigger**: User navigates to Scaling tab
+- **Progression**: Load metrics → Display stats (versions, volatility, hit rates) → Enable refresh operations → Show recent invalidations
+- **Success criteria**: Real-time metrics; one-click refresh operations; clear visibility into system state
 
 ### Routing Agent
 - **Functionality**: Intelligently select between vector search, keyword search, or hybrid retrieval strategies
@@ -100,6 +121,10 @@ The application implements production-ready agentic RAG patterns including query
 - **Invalid Configurations**: Input validation with helpful error messages and example values
 - **Network Errors**: Exponential backoff retry with user feedback on retry attempts
 - **Context Overflow**: Automatic context compression and summarization when token limits approached
+- **Stale Cache Detection**: Automatic identification and cleanup of expired cache entries with configurable TTL by content type
+- **Embedding Drift**: Version-based tracking prevents outdated embeddings; automatic invalidation on version mismatch
+- **Concurrent Refresh Operations**: Progress tracking prevents duplicate refresh operations on same documents
+- **Cache Pressure**: Adaptive TTL shortening for rarely-accessed entries to manage storage efficiently
 
 ## Design Direction
 The design should feel professional and intelligent, showcasing the sophisticated agentic reasoning happening behind the scenes while remaining approachable. The interface should make visible the agent decision-making process through thoughtful status indicators and reasoning displays, conveying transparency and building user trust in AI decision-making.
@@ -133,9 +158,9 @@ Animations should convey intelligent system behavior and agent activity, emphasi
 - **Hierarchy of Movement**: Query classification indicators, agent workflow progression, retrieval strategy selection, and validation states deserve primary animation focus; subtle pulsing for active agent thinking; smooth transitions between workflow stages
 
 ## Component Selection
-- **Components**: Cards for agent workflow display, Timeline for multi-step reasoning visualization, Progress with agent stage indicators, Tabs for feature organization, Alerts for agent decisions and warnings, Badges for query complexity and retrieval strategy, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown, Interactive buttons for suggested questions
-- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, suggested questions component with category badges and relevance scoring, specialized loading states showing which agent is active
-- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating/expanding), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded), suggested questions (clickable/loading/disabled)
-- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success, Sparkle for query expansion, Question for clarification category, TreeStructure for related topics, Lightbulb for deeper insights, ArrowsOutSimple for broader context
-- **Spacing**: Generous padding (1.5rem) for agent workflow cards, consistent gaps (1rem) for reasoning steps, tight spacing (0.5rem) for inline indicators, extra space (2rem) between major workflow stages, comfortable spacing (0.5rem) between suggested questions
-- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized, suggested questions display full width with stacked layout
+- **Components**: Cards for agent workflow display and scaling metrics, Timeline for multi-step reasoning visualization, Progress with agent stage indicators and refresh operations, Tabs for feature organization (Query/Upload/Knowledge/Scaling/Azure), Alerts for agent decisions and refresh results, Badges for query complexity, retrieval strategy, cache status, and volatility levels, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown, Interactive buttons for suggested questions with cached indicators
+- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, suggested questions component with category badges and caching indicators, specialized loading states showing which agent is active, scaling dashboard with refresh progress and metrics visualization, cache invalidation history timeline, volatility-based color coding
+- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating/expanding), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded), suggested questions (clickable/loading/disabled/cached), refresh operations (idle/scanning/processing/completed), cache entries (fresh/stale/invalidated)
+- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success, Sparkle for query expansion, Question for clarification category, TreeStructure for related topics, Lightbulb for deeper insights, ArrowsOutSimple for broader context, Lightning for cached results, Database for embeddings, ArrowsClockwise for refresh, ChartBar for metrics, Trash for cleanup operations, Clock for TTL/age, Warning for high volatility
+- **Spacing**: Generous padding (1.5rem) for agent workflow cards and scaling dashboard, consistent gaps (1rem) for reasoning steps and metrics grids, tight spacing (0.5rem) for inline indicators and badges, extra space (2rem) between major workflow stages, comfortable spacing (0.5rem) between suggested questions, grid layouts (2-4 columns) for metrics display
+- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized, suggested questions display full width with stacked layout, scaling dashboard metrics collapse to single column, refresh operations show simplified progress

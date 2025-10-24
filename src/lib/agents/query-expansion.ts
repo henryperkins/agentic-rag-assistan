@@ -1,4 +1,5 @@
 import { Document, Source } from '@/types'
+import { cacheManager } from '@/lib/cache-manager'
 
 export interface SuggestedQuestion {
   question: string
@@ -12,14 +13,24 @@ export interface QueryExpansion {
   suggestedQuestions: SuggestedQuestion[]
   documentTopics: string[]
   expansionStrategy: 'document-based' | 'context-based' | 'hybrid'
+  cached?: boolean
 }
 
 export class QueryExpansionAgent {
+  private readonly CACHE_TTL = 30 * 60 * 1000
+
   async expandQuery(
     query: string,
     documents: Document[],
     sources?: Source[]
   ): Promise<QueryExpansion> {
+    const cacheKey = this.buildCacheKey(query, documents, sources)
+    
+    const cached = await cacheManager.get<QueryExpansion>(cacheKey)
+    if (cached) {
+      return { ...cached, cached: true }
+    }
+
     const documentTopics = await this.extractDocumentTopics(documents)
     
     const strategy = sources && sources.length > 0 
@@ -36,12 +47,23 @@ export class QueryExpansionAgent {
       strategy
     )
 
-    return {
+    const expansion: QueryExpansion = {
       originalQuery: query,
       suggestedQuestions,
       documentTopics,
-      expansionStrategy: strategy
+      expansionStrategy: strategy,
+      cached: false
     }
+
+    await cacheManager.set(cacheKey, expansion, this.CACHE_TTL)
+
+    return expansion
+  }
+
+  private buildCacheKey(query: string, documents: Document[], sources?: Source[]): string {
+    const docIds = documents.map(d => d.id).sort().join(',')
+    const sourceIds = sources?.map(s => s.chunkId).sort().join(',') || 'none'
+    return `query-expansion:${query}:${docIds}:${sourceIds}`
   }
 
   private async extractDocumentTopics(documents: Document[]): Promise<string[]> {

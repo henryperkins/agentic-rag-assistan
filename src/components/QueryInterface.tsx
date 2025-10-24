@@ -220,7 +220,7 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
                 {message.agenticResult?.expansion && message.agenticResult.expansion.suggestedQuestions.length > 0 && (
                   <div className="mt-4">
                     <SuggestedQuestions
-                      questions={message.agenticResult.expansion.suggestedQuestions}
+                      expansion={message.agenticResult.expansion}
                       onQuestionSelect={handleSuggestedQuestionSelect}
                       loading={loading}
                     />

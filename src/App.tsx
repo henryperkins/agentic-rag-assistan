@@ -5,9 +5,11 @@ import { DocumentUpload } from '@/components/DocumentUpload'
 import { DocumentList } from '@/components/DocumentList'
 import { QueryInterface } from '@/components/QueryInterface'
 import { AzureConfiguration } from '@/components/AzureConfiguration'
+import { ScalingDashboard } from '@/components/ScalingDashboard'
 import { Document, AzureConfig } from '@/types'
-import { Brain, FileText, ChatCircle, CloudArrowUp } from '@phosphor-icons/react'
+import { Brain, FileText, ChatCircle, CloudArrowUp, ChartBar } from '@phosphor-icons/react'
 import { azureServiceManager } from '@/lib/azure-service-manager'
+import { cacheManager } from '@/lib/cache-manager'
 
 function App() {
   const [documents, setDocuments] = useKV<Document[]>('rag-documents', [])
@@ -25,7 +27,6 @@ function App() {
   }
 
   const handleDeleteDocument = async (documentId: string) => {
-    // Delete from Azure Search if configured
     if (azureServiceManager.isConfigured()) {
       try {
         await azureServiceManager.deleteDocumentFromAzure(documentId)
@@ -34,7 +35,9 @@ function App() {
       }
     }
 
-    // Remove from local storage
+    await cacheManager.invalidateDocument(documentId)
+    await cacheManager.invalidateByPrefix('query-expansion')
+
     setDocuments((prev = []) => prev.filter(doc => doc.id !== documentId))
   }
 
@@ -52,7 +55,7 @@ function App() {
         </div>
 
         <Tabs defaultValue="query" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 max-w-2xl">
+          <TabsList className="grid w-full grid-cols-5 max-w-3xl">
             <TabsTrigger value="query" className="flex items-center gap-2">
               <ChatCircle size={16} />
               Query
@@ -64,6 +67,10 @@ function App() {
             <TabsTrigger value="knowledge" className="flex items-center gap-2">
               <Brain size={16} />
               Knowledge
+            </TabsTrigger>
+            <TabsTrigger value="scaling" className="flex items-center gap-2">
+              <ChartBar size={16} />
+              Scaling
             </TabsTrigger>
             <TabsTrigger value="azure" className="flex items-center gap-2">
               <CloudArrowUp size={16} />
@@ -84,6 +91,10 @@ function App() {
               documents={documents || []} 
               onDeleteDocument={handleDeleteDocument}
             />
+          </TabsContent>
+
+          <TabsContent value="scaling" className="space-y-6">
+            <ScalingDashboard documents={documents || []} />
           </TabsContent>
 
           <TabsContent value="azure" className="space-y-6">
