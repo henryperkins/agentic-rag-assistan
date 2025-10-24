@@ -49,6 +49,14 @@ export interface ChatMessage {
   azureUsed?: boolean
 }
 
+export interface AgentMetrics {
+  faithfulnessScore?: number
+  relevanceScore?: number
+  complexity?: string
+  totalDuration?: number
+}
+
+
 export interface AzureConfig {
   openai: {
     endpoint: string

@@ -1,30 +1,79 @@
-# Azure-Enhanced RAG Knowledge Assistant
+# Azure-Enhanced Agentic RAG Knowledge Assistant
 
-A powerful document analysis and question-answering system leveraging Azure OpenAI and Azure AI Search for enterprise-grade intelligent knowledge retrieval.
+A production-ready agentic RAG system leveraging Azure OpenAI and Azure AI Search with intelligent query routing, planning, and iterative refinement capabilities for enterprise-grade knowledge retrieval.
 
 **Experience Qualities**:
 1. **Professional** - Clean, enterprise-ready interface that instills confidence in business users
-2. **Intelligent** - Seamlessly integrates advanced AI capabilities without exposing technical complexity 
-3. **Responsive** - Fast, real-time feedback for document processing and query responses
+2. **Intelligent** - Advanced AI agent orchestration that adapts to query complexity without exposing technical details
+3. **Responsive** - Real-time feedback showing agent reasoning and decision-making process
 
-**Complexity Level**: Light Application (multiple features with basic state)
-The application provides document upload, intelligent search, and conversational query capabilities while maintaining simplicity in user interaction patterns.
+**Complexity Level**: Complex Application (advanced agentic functionality with multi-step workflows)
+The application implements production-ready agentic RAG patterns including query classification, routing agents, query planning, hybrid retrieval strategies, and generator-critic validation for hallucination reduction.
 
 ## Essential Features
 
+### Query Classification Agent
+- **Functionality**: Automatically analyze incoming queries to determine complexity and optimal handling strategy
+- **Purpose**: Route queries to appropriate processing pipelines based on difficulty (simple fact retrieval vs. complex reasoning)
+- **Trigger**: User submits query
+- **Progression**: Query input → LLM classification (simple/moderate/complex) → Strategy selection → Pipeline routing
+- **Success criteria**: 95%+ accuracy in classifying query complexity; appropriate strategy selected
+
+### Query Planning Agent
+- **Functionality**: Decompose complex queries into manageable sub-queries for specialized handling
+- **Purpose**: Break down multi-faceted questions into focused retrieval tasks for better accuracy
+- **Trigger**: Complex query classification
+- **Progression**: Complex query → Sub-query generation → Parallel retrieval → Context aggregation → Unified response
+- **Success criteria**: Complex queries answered with information from multiple document sections
+
+### Routing Agent
+- **Functionality**: Intelligently select between vector search, keyword search, or hybrid retrieval strategies
+- **Purpose**: Match retrieval method to query characteristics for optimal results
+- **Trigger**: Query received (after classification)
+- **Progression**: Query analysis → Retrieval strategy selection → Execute search → Quality validation → Return results
+- **Success criteria**: Measurably better retrieval accuracy vs. single-strategy approach
+
+### ReAct Agent (Iterative Refinement)
+- **Functionality**: Implement Reason-Act-Observe loops for self-improving query responses
+- **Purpose**: Iteratively refine answers through thought-action-observation cycles
+- **Trigger**: Initial response generated
+- **Progression**: Initial answer → Self-critique → Additional context retrieval → Response refinement → Quality threshold check → Final answer
+- **Success criteria**: Reduced hallucinations; higher answer quality scores
+
+### Generator-Critic Validation
+- **Functionality**: Dual-agent pattern where one generates responses and another validates factual accuracy
+- **Purpose**: Significantly reduce hallucinations through intelligent verification
+- **Trigger**: Response generation complete
+- **Progression**: Generate response → Critic evaluates → Identify issues → Re-generate if needed → Validated output
+- **Success criteria**: <5% hallucination rate; high faithfulness scores
+
+### Intelligent Document Indexing Agent
+- **Functionality**: Analyze incoming documents to determine optimal chunking, metadata extraction, and indexing strategies
+- **Purpose**: Transform indexing from static to intelligent, adaptive process
+- **Trigger**: Document upload
+- **Progression**: Document received → Content analysis → Chunking strategy selection → Metadata generation → Embedding generation → Search index update
+- **Success criteria**: Documents processed with context-appropriate strategies; searchable within 30 seconds
+
+### Hybrid Retrieval Engine
+- **Functionality**: Combine vector similarity search with keyword matching for comprehensive retrieval
+- **Purpose**: Balance semantic understanding with exact term matching
+- **Trigger**: Query routing agent selects hybrid mode
+- **Progression**: Query → Parallel vector + keyword search → Score fusion → Reranking → Top results
+- **Success criteria**: Higher relevance scores vs. single-method retrieval
+
 ### Azure OpenAI Integration
-- **Functionality**: Leverage Azure OpenAI for embeddings generation and conversational responses
-- **Purpose**: Provide enterprise-grade AI capabilities with better security and compliance
-- **Trigger**: Document upload (embeddings) and user queries (completions)
-- **Progression**: File upload → Azure OpenAI embedding → Azure AI Search indexing → Query → Azure OpenAI completion → Response display
-- **Success criteria**: Accurate embeddings generation and contextually relevant responses
+- **Functionality**: Leverage Azure OpenAI for embeddings, completions, and agent reasoning
+- **Purpose**: Provide enterprise-grade AI with security and compliance
+- **Trigger**: Throughout agent workflows (embeddings, classification, generation, validation)
+- **Progression**: Agent request → Azure OpenAI API → Response processing → Agent decision making
+- **Success criteria**: <2s average response time; 99.9% uptime
 
 ### Azure AI Search Integration  
-- **Functionality**: Use Azure AI Search for vector similarity search and document indexing
-- **Purpose**: Enable fast, scalable semantic search across document collections
-- **Trigger**: Document processing and user queries
-- **Progression**: Document chunks → Embedding generation → Index creation/update → Vector search → Relevant context retrieval
-- **Success criteria**: Sub-second search results with high relevance scores
+- **Functionality**: Use Azure AI Search for vector similarity and hybrid search
+- **Purpose**: Enable fast, scalable semantic search with enterprise features
+- **Trigger**: Retrieval agent executes search
+- **Progression**: Search request → Azure AI Search API → Result processing → Relevance scoring
+- **Success criteria**: Sub-second search results; support for 10,000+ documents
 
 ### Configuration Management
 - **Functionality**: Secure storage and management of Azure service credentials
@@ -33,22 +82,20 @@ The application provides document upload, intelligent search, and conversational
 - **Progression**: Settings panel → Input credentials → Validate connection → Store securely → Enable features
 - **Success criteria**: Successful connection validation and persistent configuration
 
-### Enhanced Document Processing
-- **Functionality**: Intelligent document chunking with Azure AI-powered embeddings
-- **Purpose**: Improve search relevance and context understanding
-- **Trigger**: Document upload
-- **Progression**: File selection → Content extraction → Intelligent chunking → Embedding generation → Search index update
-- **Success criteria**: Documents searchable within 30 seconds of upload
-
 ## Edge Case Handling
-- **Authentication Failures**: Clear error messages with troubleshooting guidance
-- **Service Unavailability**: Graceful fallback to basic text search with user notification
-- **Large Documents**: Progress indicators and chunked processing to prevent timeouts
-- **Invalid Configurations**: Input validation with helpful error messages
-- **Network Errors**: Retry mechanisms with exponential backoff
+- **Query Ambiguity**: Classification agent identifies unclear queries and prompts for clarification
+- **Retrieval Failures**: Automatic fallback from Azure to local search with transparent user notification
+- **Agent Loop Prevention**: Maximum iteration limits (3-5) with explicit exit conditions to prevent infinite reasoning loops
+- **Conflicting Information**: Critic agent identifies contradictions and presents multiple perspectives
+- **Authentication Failures**: Clear error messages with troubleshooting guidance and retry mechanisms
+- **Service Unavailability**: Graceful degradation from agentic to basic RAG with user notification
+- **Large Documents**: Streaming progress with intelligent chunking agent adapting strategy to content type
+- **Invalid Configurations**: Input validation with helpful error messages and example values
+- **Network Errors**: Exponential backoff retry with user feedback on retry attempts
+- **Context Overflow**: Automatic context compression and summarization when token limits approached
 
 ## Design Direction
-The design should feel professional and trustworthy, conveying enterprise-grade reliability while remaining approachable for business users. Clean interface that emphasizes content and insights over technical complexity.
+The design should feel professional and intelligent, showcasing the sophisticated agentic reasoning happening behind the scenes while remaining approachable. The interface should make visible the agent decision-making process through thoughtful status indicators and reasoning displays, conveying transparency and building user trust in AI decision-making.
 
 ## Color Selection
 Custom palette - A professional blue-based scheme that conveys trust and intelligence while maintaining excellent readability.
@@ -73,15 +120,15 @@ Typography should convey professionalism and technical competence while maintain
   - Code/Technical: JetBrains Mono Regular/13px/monospace clarity
 
 ## Animations
-Animations should feel purposeful and professional, emphasizing system responsiveness and successful operations rather than decoration.
+Animations should convey intelligent system behavior and agent activity, emphasizing the sophisticated reasoning process while maintaining professional polish.
 
-- **Purposeful Meaning**: Smooth transitions communicate system reliability and guide attention to important status changes
-- **Hierarchy of Movement**: Document upload progress, search result highlighting, and configuration validation deserve primary animation focus
+- **Purposeful Meaning**: Animations reveal agent thinking process, route selection, and iterative refinement to build user confidence in AI decisions
+- **Hierarchy of Movement**: Query classification indicators, agent workflow progression, retrieval strategy selection, and validation states deserve primary animation focus; subtle pulsing for active agent thinking; smooth transitions between workflow stages
 
 ## Component Selection
-- **Components**: Cards for document containers, Tabs for feature organization, Progress indicators for Azure operations, Alerts for service status, Forms for configuration, Accordions for source citations
-- **Customizations**: Azure-themed loading states, custom progress indicators for embedding generation, specialized error states for service connectivity
-- **States**: Configuration panels (connected/disconnected/error), document cards (processing/ready/error), search interface (idle/searching/results)
-- **Icon Selection**: Cloud icons for Azure services, Brain for AI operations, Search for query functions, Shield for security/configuration
-- **Spacing**: Generous padding (1.5rem) for content areas, consistent gaps (1rem) for related elements, tight spacing (0.5rem) for form elements
-- **Mobile**: Responsive tabs become stacked navigation, configuration forms adapt to single-column layout, document cards stack vertically with full-width display
+- **Components**: Cards for agent workflow display, Timeline for multi-step reasoning visualization, Progress with agent stage indicators, Tabs for feature organization, Alerts for agent decisions and warnings, Badges for query complexity and retrieval strategy, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown
+- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, specialized loading states showing which agent is active
+- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded)
+- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success
+- **Spacing**: Generous padding (1.5rem) for agent workflow cards, consistent gaps (1rem) for reasoning steps, tight spacing (0.5rem) for inline indicators, extra space (2rem) between major workflow stages
+- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized

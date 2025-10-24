@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { FileText, Upload, X, CloudArrowUp, CheckCircle, XCircle } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { Document } from '@/types'
-import { chunkDocument } from '@/lib/rag'
+import { intelligentChunkDocument } from '@/lib/rag'
 import { azureServiceManager } from '@/lib/azure-service-manager'
 
 interface DocumentUploadProps {
@@ -45,7 +45,7 @@ export function DocumentUpload({ onDocumentUploaded }: DocumentUploadProps) {
       const content = await file.text()
       updateProgress(25, 'processing')
 
-      const chunks = chunkDocument(content, documentId)
+      const { chunks, strategy } = await intelligentChunkDocument(content, documentId, file.name)
       updateProgress(40, 'processing')
 
       const document: Document = {

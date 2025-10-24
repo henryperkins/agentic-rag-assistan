@@ -91,8 +91,33 @@ export class AzureOpenAIService {
     }
   }
 
-  async generateCompletion(messages: Array<{ role: string; content: string }>): Promise<string> {
+  async generateCompletion(
+    messages: Array<{ role: string; content: string }> | string,
+    options?: {
+      maxTokens?: number
+      temperature?: number
+      topP?: number
+      responseFormat?: 'text' | 'json_object'
+    }
+  ): Promise<string> {
     try {
+      const messageArray = typeof messages === 'string'
+        ? [{ role: 'user', content: messages }]
+        : messages
+
+      const requestBody: any = {
+        messages: messageArray,
+        max_tokens: options?.maxTokens ?? 2000,
+        temperature: options?.temperature ?? 0.7,
+        top_p: options?.topP ?? 0.95,
+        frequency_penalty: 0,
+        presence_penalty: 0
+      }
+
+      if (options?.responseFormat === 'json_object') {
+        requestBody.response_format = { type: 'json_object' }
+      }
+
       const response = await fetch(
         `${this.config.endpoint}/openai/deployments/${this.config.deploymentName}/chat/completions?api-version=${this.config.apiVersion}`,
         {
@@ -101,14 +126,7 @@ export class AzureOpenAIService {
             'api-key': this.config.apiKey,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            messages,
-            max_tokens: 2000,
-            temperature: 0.7,
-            top_p: 0.95,
-            frequency_penalty: 0,
-            presence_penalty: 0
-          })
+          body: JSON.stringify(requestBody)
         }
       )
 

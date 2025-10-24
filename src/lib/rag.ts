@@ -1,5 +1,180 @@
 import { Document, DocumentChunk, Source } from '@/types'
 import { azureServiceManager } from './azure-service-manager'
+import { DocumentAnalyzerAgent, ChunkingStrategy } from './agents/document-analyzer'
+
+export async function intelligentChunkDocument(
+  content: string,
+  documentId: string,
+  fileName: string
+): Promise<{ chunks: DocumentChunk[]; strategy: ChunkingStrategy }> {
+  const analyzer = new DocumentAnalyzerAgent()
+  const contentSample = content.substring(0, 500)
+  
+  const decision = await analyzer.analyzeDocument(fileName, contentSample)
+  
+  let chunks: DocumentChunk[]
+  
+  switch (decision.strategy) {
+    case 'paragraph':
+      chunks = chunkByParagraph(content, documentId, decision.chunkSize, decision.overlap)
+      break
+    case 'sentence':
+      chunks = chunkBySentence(content, documentId, decision.chunkSize, decision.overlap)
+      break
+    case 'semantic':
+      chunks = chunkBySemantic(content, documentId, decision.chunkSize, decision.overlap)
+      break
+    case 'fixed':
+      chunks = chunkByFixed(content, documentId, decision.chunkSize, decision.overlap)
+      break
+    default:
+      chunks = chunkDocument(content, documentId, decision.chunkSize)
+  }
+  
+  return { chunks, strategy: decision.strategy }
+}
+
+function chunkByParagraph(
+  content: string,
+  documentId: string,
+  maxChunkSize: number,
+  overlap: number
+): DocumentChunk[] {
+  const paragraphs = content.split(/\n\s*\n/).filter(p => p.trim().length > 0)
+  const chunks: DocumentChunk[] = []
+  let chunkIndex = 0
+  let currentChunk = ''
+  let previousOverlap = ''
+
+  for (const paragraph of paragraphs) {
+    const trimmed = paragraph.trim()
+    const withOverlap = previousOverlap + (currentChunk ? '\n\n' : '') + trimmed
+
+    if (withOverlap.length > maxChunkSize && currentChunk.length > 0) {
+      chunks.push({
+        id: `${documentId}-chunk-${chunkIndex}`,
+        content: currentChunk.trim(),
+        documentId,
+        chunkIndex
+      })
+      
+      previousOverlap = currentChunk.substring(Math.max(0, currentChunk.length - overlap))
+      currentChunk = trimmed
+      chunkIndex++
+    } else {
+      currentChunk = withOverlap
+    }
+  }
+
+  if (currentChunk.trim()) {
+    chunks.push({
+      id: `${documentId}-chunk-${chunkIndex}`,
+      content: currentChunk.trim(),
+      documentId,
+      chunkIndex
+    })
+  }
+
+  return chunks.length > 0 ? chunks : [{
+    id: `${documentId}-chunk-0`,
+    content: content.trim(),
+    documentId,
+    chunkIndex: 0
+  }]
+}
+
+function chunkBySentence(
+  content: string,
+  documentId: string,
+  maxChunkSize: number,
+  overlap: number
+): DocumentChunk[] {
+  const sentences = content.split(/[.!?]+\s+/).filter(s => s.trim().length > 0)
+  const chunks: DocumentChunk[] = []
+  let chunkIndex = 0
+  let currentChunk = ''
+  let sentenceBuffer: string[] = []
+
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim()
+    sentenceBuffer.push(trimmed)
+    const proposed = sentenceBuffer.join('. ') + '.'
+
+    if (proposed.length > maxChunkSize && currentChunk.length > 0) {
+      chunks.push({
+        id: `${documentId}-chunk-${chunkIndex}`,
+        content: currentChunk,
+        documentId,
+        chunkIndex
+      })
+      
+      const overlapSentences = Math.ceil(sentenceBuffer.length * 0.2)
+      sentenceBuffer = sentenceBuffer.slice(-overlapSentences)
+      currentChunk = sentenceBuffer.join('. ') + '.'
+      chunkIndex++
+    } else {
+      currentChunk = proposed
+    }
+  }
+
+  if (currentChunk.trim()) {
+    chunks.push({
+      id: `${documentId}-chunk-${chunkIndex}`,
+      content: currentChunk,
+      documentId,
+      chunkIndex
+    })
+  }
+
+  return chunks.length > 0 ? chunks : [{
+    id: `${documentId}-chunk-0`,
+    content: content.trim(),
+    documentId,
+    chunkIndex: 0
+  }]
+}
+
+function chunkBySemantic(
+  content: string,
+  documentId: string,
+  maxChunkSize: number,
+  overlap: number
+): DocumentChunk[] {
+  return chunkByParagraph(content, documentId, maxChunkSize, overlap)
+}
+
+function chunkByFixed(
+  content: string,
+  documentId: string,
+  chunkSize: number,
+  overlap: number
+): DocumentChunk[] {
+  const chunks: DocumentChunk[] = []
+  let chunkIndex = 0
+  let position = 0
+
+  while (position < content.length) {
+    const end = Math.min(position + chunkSize, content.length)
+    const chunk = content.substring(position, end)
+    
+    chunks.push({
+      id: `${documentId}-chunk-${chunkIndex}`,
+      content: chunk.trim(),
+      documentId,
+      chunkIndex
+    })
+    
+    position += chunkSize - overlap
+    chunkIndex++
+  }
+
+  return chunks.length > 0 ? chunks : [{
+    id: `${documentId}-chunk-0`,
+    content: content.trim(),
+    documentId,
+    chunkIndex: 0
+  }]
+}
 
 export function chunkDocument(content: string, documentId: string, maxChunkSize: number = 1000): DocumentChunk[] {
   // Split by sentences and paragraphs for better semantic chunks

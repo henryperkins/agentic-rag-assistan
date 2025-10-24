@@ -25,8 +25,8 @@
   --input: oklch(1.00 0 0);
   --ring: oklch(0.45 0.15 260);
   --radius: 0.375rem;
-  --font-sans: Inter;
-  --font-serif: Noto Serif;
+  --font-sans: IBM Plex Sans;
+  --font-serif: Merriweather;
   --font-mono: JetBrains Mono;
   --chart-1: oklch(0.45 0.15 260);
   --chart-2: oklch(0.10 0.005 240);
