@@ -108,12 +108,10 @@ export class AzureServiceManager {
     }
 
     try {
-      // Generate embedding for the query
       const queryEmbedding = await this.openaiService!.generateEmbedding(query)
       
-      // Perform search
       if (useHybrid) {
-        return await this.searchService!.hybridSearch(query, queryEmbedding, 5)
+        return await this.searchService!.semanticHybridSearch(query, queryEmbedding, 5)
       } else {
         return await this.searchService!.vectorSearch(queryEmbedding, 5)
       }

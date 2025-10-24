@@ -7,7 +7,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { CloudArrowUp, CloudCheck, CloudX, Eye, EyeSlash, TestTube } from '@phosphor-icons/react'
+import { Switch } from '@/components/ui/switch'
+import { Slider } from '@/components/ui/slider'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CloudArrowUp, CloudCheck, CloudX, Eye, EyeSlash, TestTube, Sparkle, Lightning } from '@phosphor-icons/react'
 import { AzureConfig, AzureConnectionStatus } from '@/types'
 import { azureServiceManager } from '@/lib/azure-service-manager'
 import { cn } from '@/lib/utils'
@@ -27,7 +30,23 @@ export function AzureConfiguration() {
       endpoint: '',
       apiKey: '',
       indexName: 'documents',
-      apiVersion: '2024-05-01-preview'
+      apiVersion: '2024-05-01-preview',
+      semanticConfiguration: {
+        enabled: true,
+        configName: 'semantic-config',
+        prioritizeTitle: true,
+        prioritizeKeywords: true
+      },
+      vectorCompression: {
+        enabled: false,
+        method: 'scalar'
+      },
+      customScoring: {
+        enabled: true,
+        recencyWeight: 2.0,
+        lengthWeight: 1.5,
+        metadataWeight: 0.3
+      }
     }
   })
   const [testing, setTesting] = useState(false)
@@ -168,9 +187,13 @@ export function AzureConfiguration() {
           )}
 
           <Tabs defaultValue="openai" className="space-y-4">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="openai">Azure OpenAI</TabsTrigger>
               <TabsTrigger value="search">Azure AI Search</TabsTrigger>
+              <TabsTrigger value="optimization">
+                <Sparkle size={14} className="mr-1" />
+                Optimization
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="openai" className="space-y-4">
@@ -283,6 +306,290 @@ export function AzureConfiguration() {
                     {showKeys.search ? <EyeSlash size={16} /> : <Eye size={16} />}
                   </Button>
                 </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="optimization" className="space-y-6">
+              <div className="space-y-4">
+                <div className="p-4 bg-muted/50 rounded-lg border">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Sparkle size={18} className="text-primary" />
+                      <h4 className="font-medium">Semantic Search</h4>
+                    </div>
+                    <Switch
+                      checked={formData.search.semanticConfiguration?.enabled ?? true}
+                      onCheckedChange={(enabled) => 
+                        setFormData(prev => ({
+                          ...prev,
+                          search: {
+                            ...prev.search,
+                            semanticConfiguration: {
+                              ...prev.search.semanticConfiguration!,
+                              enabled
+                            }
+                          }
+                        }))
+                      }
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Enable semantic ranking for better understanding of query intent and content relevance
+                  </p>
+                  {formData.search.semanticConfiguration?.enabled && (
+                    <div className="space-y-3 pt-3 border-t">
+                      <div className="space-y-2">
+                        <Label htmlFor="semantic-config-name">Configuration Name</Label>
+                        <Input
+                          id="semantic-config-name"
+                          placeholder="semantic-config"
+                          value={formData.search.semanticConfiguration?.configName ?? 'semantic-config'}
+                          onChange={(e) => 
+                            setFormData(prev => ({
+                              ...prev,
+                              search: {
+                                ...prev.search,
+                                semanticConfiguration: {
+                                  ...prev.search.semanticConfiguration!,
+                                  configName: e.target.value
+                                }
+                              }
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="prioritize-title" className="cursor-pointer">
+                          Prioritize Document Titles
+                        </Label>
+                        <Switch
+                          id="prioritize-title"
+                          checked={formData.search.semanticConfiguration?.prioritizeTitle ?? true}
+                          onCheckedChange={(prioritizeTitle) => 
+                            setFormData(prev => ({
+                              ...prev,
+                              search: {
+                                ...prev.search,
+                                semanticConfiguration: {
+                                  ...prev.search.semanticConfiguration!,
+                                  prioritizeTitle
+                                }
+                              }
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="prioritize-keywords" className="cursor-pointer">
+                          Prioritize Metadata Keywords
+                        </Label>
+                        <Switch
+                          id="prioritize-keywords"
+                          checked={formData.search.semanticConfiguration?.prioritizeKeywords ?? true}
+                          onCheckedChange={(prioritizeKeywords) => 
+                            setFormData(prev => ({
+                              ...prev,
+                              search: {
+                                ...prev.search,
+                                semanticConfiguration: {
+                                  ...prev.search.semanticConfiguration!,
+                                  prioritizeKeywords
+                                }
+                              }
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 bg-muted/50 rounded-lg border">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Lightning size={18} className="text-primary" />
+                      <h4 className="font-medium">Vector Compression</h4>
+                    </div>
+                    <Switch
+                      checked={formData.search.vectorCompression?.enabled ?? false}
+                      onCheckedChange={(enabled) => 
+                        setFormData(prev => ({
+                          ...prev,
+                          search: {
+                            ...prev.search,
+                            vectorCompression: {
+                              ...prev.search.vectorCompression!,
+                              enabled
+                            }
+                          }
+                        }))
+                      }
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Reduce storage and improve query performance with vector quantization
+                  </p>
+                  {formData.search.vectorCompression?.enabled && (
+                    <div className="space-y-2 pt-3 border-t">
+                      <Label htmlFor="compression-method">Compression Method</Label>
+                      <Select
+                        value={formData.search.vectorCompression?.method ?? 'scalar'}
+                        onValueChange={(method: 'scalar' | 'binary') => 
+                          setFormData(prev => ({
+                            ...prev,
+                            search: {
+                              ...prev.search,
+                              vectorCompression: {
+                                ...prev.search.vectorCompression!,
+                                method
+                              }
+                            }
+                          }))
+                        }
+                      >
+                        <SelectTrigger id="compression-method">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="scalar">Scalar Quantization (Recommended)</SelectItem>
+                          <SelectItem value="binary">Binary Quantization (Maximum Speed)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        Scalar: Better quality, moderate speedup • Binary: Lower quality, maximum speedup
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 bg-muted/50 rounded-lg border">
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <h4 className="font-medium">Custom Scoring Profile</h4>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Boost relevance based on recency, content length, and metadata
+                      </p>
+                    </div>
+                    <Switch
+                      checked={formData.search.customScoring?.enabled ?? true}
+                      onCheckedChange={(enabled) => 
+                        setFormData(prev => ({
+                          ...prev,
+                          search: {
+                            ...prev.search,
+                            customScoring: {
+                              ...prev.search.customScoring!,
+                              enabled
+                            }
+                          }
+                        }))
+                      }
+                    />
+                  </div>
+                  {formData.search.customScoring?.enabled && (
+                    <div className="space-y-4 pt-3 border-t">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Label>Recency Boost</Label>
+                          <span className="text-sm text-muted-foreground">
+                            {formData.search.customScoring?.recencyWeight?.toFixed(1) ?? '2.0'}x
+                          </span>
+                        </div>
+                        <Slider
+                          value={[formData.search.customScoring?.recencyWeight ?? 2.0]}
+                          onValueChange={([recencyWeight]) => 
+                            setFormData(prev => ({
+                              ...prev,
+                              search: {
+                                ...prev.search,
+                                customScoring: {
+                                  ...prev.search.customScoring!,
+                                  recencyWeight
+                                }
+                              }
+                            }))
+                          }
+                          min={0}
+                          max={5}
+                          step={0.1}
+                          className="w-full"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Prioritize recently created documents
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Label>Content Length Boost</Label>
+                          <span className="text-sm text-muted-foreground">
+                            {formData.search.customScoring?.lengthWeight?.toFixed(1) ?? '1.5'}x
+                          </span>
+                        </div>
+                        <Slider
+                          value={[formData.search.customScoring?.lengthWeight ?? 1.5]}
+                          onValueChange={([lengthWeight]) => 
+                            setFormData(prev => ({
+                              ...prev,
+                              search: {
+                                ...prev.search,
+                                customScoring: {
+                                  ...prev.search.customScoring!,
+                                  lengthWeight
+                                }
+                              }
+                            }))
+                          }
+                          min={0}
+                          max={5}
+                          step={0.1}
+                          className="w-full"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Favor chunks with optimal content length (100-2000 chars)
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Label>Metadata Weight</Label>
+                          <span className="text-sm text-muted-foreground">
+                            {formData.search.customScoring?.metadataWeight?.toFixed(1) ?? '0.3'}x
+                          </span>
+                        </div>
+                        <Slider
+                          value={[formData.search.customScoring?.metadataWeight ?? 0.3]}
+                          onValueChange={([metadataWeight]) => 
+                            setFormData(prev => ({
+                              ...prev,
+                              search: {
+                                ...prev.search,
+                                customScoring: {
+                                  ...prev.search.customScoring!,
+                                  metadataWeight
+                                }
+                              }
+                            }))
+                          }
+                          min={0}
+                          max={2}
+                          step={0.1}
+                          className="w-full"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Weight given to metadata field matches
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <Alert>
+                  <Sparkle size={16} />
+                  <AlertDescription className="text-sm">
+                    <strong>Embedding Quality Optimization:</strong> These settings enhance retrieval accuracy through semantic understanding, vector compression for performance, and custom scoring to prioritize relevant results.
+                  </AlertDescription>
+                </Alert>
               </div>
             </TabsContent>
           </Tabs>

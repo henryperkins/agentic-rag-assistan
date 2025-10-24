@@ -41,6 +41,8 @@ export interface Source {
   content: string
   relevanceScore: number
   azureScore?: number
+  semanticCaption?: string
+  semanticRerankerScore?: number
 }
 
 export interface ChatMessage {
@@ -73,6 +75,22 @@ export interface AzureConfig {
     apiKey: string
     indexName: string
     apiVersion: string
+    semanticConfiguration?: {
+      enabled: boolean
+      configName: string
+      prioritizeTitle: boolean
+      prioritizeKeywords: boolean
+    }
+    vectorCompression?: {
+      enabled: boolean
+      method: 'scalar' | 'binary'
+    }
+    customScoring?: {
+      enabled: boolean
+      recencyWeight: number
+      lengthWeight: number
+      metadataWeight: number
+    }
   }
 }
 

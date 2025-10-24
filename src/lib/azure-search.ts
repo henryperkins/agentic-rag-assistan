@@ -38,7 +38,7 @@ export class AzureSearchService {
 
   async createSearchIndex(): Promise<{ success: boolean; error?: string }> {
     try {
-      const indexSchema = {
+      const indexSchema: any = {
         name: this.config.indexName,
         fields: [
           {
@@ -55,7 +55,7 @@ export class AzureSearchService {
             searchable: true,
             filterable: false,
             retrievable: true,
-            analyzer: 'standard.lucene'
+            analyzer: 'en.microsoft'
           },
           {
             name: 'contentVector',
@@ -64,7 +64,7 @@ export class AzureSearchService {
             filterable: false,
             retrievable: true,
             dimensions: 1536,
-            vectorSearchProfile: 'vector-profile'
+            vectorSearchProfile: 'vector-profile-hnsw'
           },
           {
             name: 'documentId',
@@ -85,29 +85,129 @@ export class AzureSearchService {
             type: 'Edm.Int32',
             searchable: false,
             filterable: true,
+            sortable: true,
+            retrievable: true
+          },
+          {
+            name: 'metadata',
+            type: 'Edm.String',
+            searchable: true,
+            filterable: false,
+            retrievable: true,
+            analyzer: 'keyword'
+          },
+          {
+            name: 'createdAt',
+            type: 'Edm.DateTimeOffset',
+            searchable: false,
+            filterable: true,
+            sortable: true,
+            retrievable: true
+          },
+          {
+            name: 'contentLength',
+            type: 'Edm.Int32',
+            searchable: false,
+            filterable: true,
+            sortable: true,
             retrievable: true
           }
         ],
         vectorSearch: {
           algorithms: [
             {
-              name: 'vector-algorithm',
+              name: 'hnsw-algorithm',
               kind: 'hnsw',
               hnswParameters: {
                 metric: 'cosine',
-                m: 4,
-                efConstruction: 400,
-                efSearch: 500
+                m: 8,
+                efConstruction: 800,
+                efSearch: 800
+              }
+            },
+            {
+              name: 'exhaustive-algorithm',
+              kind: 'exhaustiveKnn',
+              exhaustiveKnnParameters: {
+                metric: 'cosine'
               }
             }
           ],
           profiles: [
             {
-              name: 'vector-profile',
-              algorithm: 'vector-algorithm'
+              name: 'vector-profile-hnsw',
+              algorithm: 'hnsw-algorithm',
+              ...(this.config.vectorCompression?.enabled && {
+                compression: this.config.vectorCompression.method === 'scalar' ? 'scalarQuantization' : 'binaryQuantization'
+              })
+            },
+            {
+              name: 'vector-profile-exhaustive',
+              algorithm: 'exhaustive-algorithm'
             }
           ]
         }
+      }
+
+      if (this.config.semanticConfiguration?.enabled) {
+        indexSchema.semantic = {
+          configurations: [
+            {
+              name: this.config.semanticConfiguration.configName || 'semantic-config',
+              prioritizedFields: {
+                contentFields: [
+                  { name: 'content' }
+                ],
+                ...(this.config.semanticConfiguration.prioritizeTitle && {
+                  titleField: { name: 'documentName' }
+                }),
+                ...(this.config.semanticConfiguration.prioritizeKeywords && {
+                  keywordsFields: [
+                    { name: 'metadata' }
+                  ]
+                })
+              }
+            }
+          ]
+        }
+      }
+
+      if (this.config.customScoring?.enabled) {
+        indexSchema.scoringProfiles = [
+          {
+            name: 'quality-scoring',
+            text: {
+              weights: {
+                content: 1.0,
+                documentName: 0.5,
+                metadata: this.config.customScoring.metadataWeight || 0.3
+              }
+            },
+            functions: [
+              {
+                type: 'freshness',
+                fieldName: 'createdAt',
+                boost: this.config.customScoring.recencyWeight || 2.0,
+                interpolation: 'linear',
+                freshness: {
+                  boostingDuration: 'P30D'
+                }
+              },
+              {
+                type: 'magnitude',
+                fieldName: 'contentLength',
+                boost: this.config.customScoring.lengthWeight || 1.5,
+                interpolation: 'logarithmic',
+                magnitude: {
+                  boostingRangeStart: 100,
+                  boostingRangeEnd: 2000,
+                  constantBoostBeyondRange: false
+                }
+              }
+            ],
+            functionAggregation: 'sum'
+          }
+        ]
       }
 
       const response = await fetch(
@@ -143,7 +243,10 @@ export class AzureSearchService {
           contentVector: doc.contentVector,
           documentId: doc.documentId,
           documentName: doc.documentName,
-          chunkIndex: doc.chunkIndex
+          chunkIndex: doc.chunkIndex,
+          metadata: doc.metadata ? JSON.stringify(doc.metadata) : '',
+          createdAt: new Date().toISOString(),
+          contentLength: doc.content.length
         }))
       }
 
@@ -224,12 +327,15 @@ export class AzureSearchService {
     }
   }
 
-  async hybridSearch(query: string, queryVector: number[], top: number = 5): Promise<Source[]> {
+  async semanticHybridSearch(query: string, queryVector: number[], top: number = 5): Promise<Source[]> {
     try {
-      const searchRequest = {
+      const useSemanticSearch = this.config.semanticConfiguration?.enabled
+      const scoringProfile = this.config.customScoring?.enabled ? 'quality-scoring' : undefined
+
+      const searchRequest: any = {
         search: query,
         count: true,
-        select: 'id,content,documentId,documentName,chunkIndex',
+        select: 'id,content,documentId,documentName,chunkIndex,createdAt,contentLength',
         vectors: [
           {
             value: queryVector,
@@ -237,7 +343,14 @@ export class AzureSearchService {
             k: top
           }
         ],
-        top
+        top,
+        ...(scoringProfile && { scoringProfile }),
+        ...(useSemanticSearch && {
+          queryType: 'semantic',
+          semanticConfiguration: this.config.semanticConfiguration?.configName || 'semantic-config',
+          captions: 'extractive',
+          answers: 'extractive|count-3'
+        })
       }
 
       const response = await fetch(
@@ -254,21 +367,23 @@ export class AzureSearchService {
 
       if (!response.ok) {
         const errorText = await response.text()
-        throw new Error(`Hybrid search failed: ${response.status} ${errorText}`)
+        throw new Error(`Semantic hybrid search failed: ${response.status} ${errorText}`)
       }
 
-      const result: AzureSearchResult = await response.json()
+      const result: any = await response.json()
       
-      return result.value.map(doc => ({
+      return result.value.map((doc: any, index: number) => ({
         documentId: doc.documentId,
         documentName: doc.documentName,
         chunkId: doc.id,
         content: doc.content,
-        relevanceScore: 0.85, // Hybrid search typically has higher relevance
-        azureScore: 0.85
+        relevanceScore: doc['@search.score'] ? doc['@search.score'] / 100 : 0.85,
+        azureScore: doc['@search.score'] || 85,
+        semanticCaption: doc['@search.captions']?.[0]?.text,
+        semanticRerankerScore: doc['@search.rerankerScore']
       }))
     } catch (error) {
-      console.error('Error performing hybrid search:', error)
+      console.error('Error performing semantic hybrid search:', error)
       throw error
     }
   }
