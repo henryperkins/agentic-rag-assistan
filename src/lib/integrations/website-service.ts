@@ -1,4 +1,8 @@
 import { WebsiteConfig, Document, DocumentChunk } from '@/types'
+import { intelligentChunkDocument } from '@/lib/rag'
+import { azureServiceManager } from '@/lib/azure-service-manager'
+import { embeddingManager } from '@/lib/embedding-manager'
+import { cacheManager } from '@/lib/cache-manager'
 
 interface ParsedPage {
   url: string
@@ -123,17 +127,11 @@ export class WebsiteService {
           const parsed = this.parsePage(html, currentUrl)
           
           if (parsed.content.length > 100) {
-            const chunkTexts = this.chunkContent(parsed.content)
-            const docId = `web-${Buffer.from(currentUrl).toString('base64').substring(0, 20)}`
+            const docId = `web-${btoa(currentUrl).substring(0, 20).replace(/[^a-zA-Z0-9]/g, '')}`
             
-            const chunks: DocumentChunk[] = chunkTexts.map((text, index) => ({
-              id: `${docId}-chunk-${index}`,
-              content: text,
-              documentId: docId,
-              chunkIndex: index,
-            }))
+            const { chunks } = await intelligentChunkDocument(parsed.content, docId, parsed.title)
             
-            documents.push({
+            const document: Document = {
               id: docId,
               name: parsed.title,
               size: parsed.content.length,
@@ -141,13 +139,37 @@ export class WebsiteService {
               type: 'text/html',
               chunks,
               processed: true,
+              processingStatus: 'pending',
               source: 'website',
               sourceUrl: currentUrl,
               sourceMetadata: {
                 title: parsed.title,
                 scrapedAt: new Date().toISOString(),
               },
+            }
+
+            let finalDocument = document
+
+            if (azureServiceManager.isConfigured()) {
+              try {
+                finalDocument = await azureServiceManager.processDocumentWithAzure(document)
+              } catch (error) {
+                console.error(`Azure processing failed for ${currentUrl}:`, error)
+              }
+            }
+
+            await embeddingManager.setMetadata({
+              version: 'v2025.01',
+              lastRefreshed: new Date().toISOString(),
+              checksum: await embeddingManager.calculateChecksum(parsed.content),
+              modelVersion: 'text-embedding-ada-002',
+              chunkCount: chunks.length,
+              documentId: finalDocument.id,
+              documentName: finalDocument.name,
+              volatility: 'medium'
             })
+
+            documents.push(finalDocument)
           }
           
           parsed.links.forEach(link => {
@@ -165,6 +187,9 @@ export class WebsiteService {
       this.queue = nextQueue
       depth++
     }
+
+    await cacheManager.invalidateByPrefix('query-expansion')
+    await cacheManager.invalidateByPrefix('rag-query')
     
     return documents
   }

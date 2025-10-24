@@ -1,4 +1,8 @@
 import { OneDriveConfig, Document, DocumentChunk } from '@/types'
+import { intelligentChunkDocument } from '@/lib/rag'
+import { azureServiceManager } from '@/lib/azure-service-manager'
+import { embeddingManager } from '@/lib/embedding-manager'
+import { cacheManager } from '@/lib/cache-manager'
 
 interface OneDriveItem {
   id: string
@@ -120,34 +124,56 @@ export class OneDriveService {
       for (const file of files) {
         try {
           const content = await this.downloadFile(accessToken, file)
-          const chunkTexts = this.chunkContent(content)
+          const documentId = `onedrive-${file.id.replace(/[^a-zA-Z0-9]/g, '')}`
           
-          const chunks: DocumentChunk[] = chunkTexts.map((text, index) => ({
-            id: `${file.id}-chunk-${index}`,
-            content: text,
-            documentId: file.id,
-            chunkIndex: index,
-          }))
+          const { chunks } = await intelligentChunkDocument(content, documentId, file.name)
           
-          documents.push({
-            id: file.id,
+          const document: Document = {
+            id: documentId,
             name: file.name,
             size: file.size,
             uploadedAt: new Date().toISOString(),
             type: file.file?.mimeType || 'text/plain',
             chunks,
             processed: true,
+            processingStatus: 'pending',
             source: 'onedrive',
             sourceUrl: `https://onedrive.live.com/?cid=${file.id}`,
             sourceMetadata: {
               itemId: file.id,
               syncedAt: new Date().toISOString(),
             },
+          }
+
+          let finalDocument = document
+
+          if (azureServiceManager.isConfigured()) {
+            try {
+              finalDocument = await azureServiceManager.processDocumentWithAzure(document)
+            } catch (error) {
+              console.error(`Azure processing failed for ${file.name}:`, error)
+            }
+          }
+
+          await embeddingManager.setMetadata({
+            version: 'v2025.01',
+            lastRefreshed: new Date().toISOString(),
+            checksum: await embeddingManager.calculateChecksum(content),
+            modelVersion: 'text-embedding-ada-002',
+            chunkCount: chunks.length,
+            documentId: finalDocument.id,
+            documentName: finalDocument.name,
+            volatility: 'medium'
           })
+
+          documents.push(finalDocument)
         } catch (error) {
           console.error(`Failed to process file ${file.name}:`, error)
         }
       }
+
+      await cacheManager.invalidateByPrefix('query-expansion')
+      await cacheManager.invalidateByPrefix('rag-query')
       
       return documents
     } catch (error) {

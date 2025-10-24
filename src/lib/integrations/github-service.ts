@@ -1,4 +1,8 @@
 import { GitHubRepo, Document, DocumentChunk } from '@/types'
+import { intelligentChunkDocument } from '@/lib/rag'
+import { azureServiceManager } from '@/lib/azure-service-manager'
+import { embeddingManager } from '@/lib/embedding-manager'
+import { cacheManager } from '@/lib/cache-manager'
 
 interface GitHubFile {
   name: string
@@ -91,27 +95,6 @@ export class GitHubService {
            !filename.includes('.')
   }
 
-  private chunkContent(content: string, maxChunkSize: number = 1000): string[] {
-    const chunks: string[] = []
-    const lines = content.split('\n')
-    let currentChunk = ''
-    
-    for (const line of lines) {
-      if ((currentChunk + line).length > maxChunkSize && currentChunk) {
-        chunks.push(currentChunk.trim())
-        currentChunk = line + '\n'
-      } else {
-        currentChunk += line + '\n'
-      }
-    }
-    
-    if (currentChunk.trim()) {
-      chunks.push(currentChunk.trim())
-    }
-    
-    return chunks.length > 0 ? chunks : [content]
-  }
-
   async ingestRepo(config: GitHubRepo): Promise<Document[]> {
     const { owner, repo, branch = 'main', path = '', token } = config
     
@@ -122,23 +105,19 @@ export class GitHubService {
       for (const file of files) {
         try {
           const content = await this.getFileContent(owner, repo, file.path, branch, token)
-          const chunkTexts = this.chunkContent(content)
+          const documentId = `github-${file.sha}`
           
-          const chunks: DocumentChunk[] = chunkTexts.map((text, index) => ({
-            id: `${file.sha}-chunk-${index}`,
-            content: text,
-            documentId: file.sha,
-            chunkIndex: index,
-          }))
+          const { chunks } = await intelligentChunkDocument(content, documentId, file.name)
           
-          documents.push({
-            id: file.sha,
+          const document: Document = {
+            id: documentId,
             name: file.path,
             size: file.size,
             uploadedAt: new Date().toISOString(),
             type: 'text/plain',
             chunks,
             processed: true,
+            processingStatus: 'pending',
             source: 'github',
             sourceUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${file.path}`,
             sourceMetadata: {
@@ -147,11 +126,37 @@ export class GitHubService {
               branch,
               path: file.path,
             },
+          }
+
+          let finalDocument = document
+
+          if (azureServiceManager.isConfigured()) {
+            try {
+              finalDocument = await azureServiceManager.processDocumentWithAzure(document)
+            } catch (error) {
+              console.error(`Azure processing failed for ${file.path}:`, error)
+            }
+          }
+
+          await embeddingManager.setMetadata({
+            version: 'v2025.01',
+            lastRefreshed: new Date().toISOString(),
+            checksum: await embeddingManager.calculateChecksum(content),
+            modelVersion: 'text-embedding-ada-002',
+            chunkCount: chunks.length,
+            documentId: finalDocument.id,
+            documentName: finalDocument.name,
+            volatility: 'low'
           })
+          
+          documents.push(finalDocument)
         } catch (error) {
           console.error(`Failed to process file ${file.path}:`, error)
         }
       }
+
+      await cacheManager.invalidateByPrefix('query-expansion')
+      await cacheManager.invalidateByPrefix('rag-query')
       
       return documents
     } catch (error) {
