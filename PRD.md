@@ -110,6 +110,35 @@ The application implements production-ready agentic RAG patterns including query
 - **Progression**: Settings panel → Input credentials → Validate connection → Store securely → Enable features
 - **Success criteria**: Successful connection validation and persistent configuration
 
+### GitHub Repository Ingestion
+- **Functionality**: Import and index files from public or private GitHub repositories
+- **Purpose**: Enable knowledge base creation from code documentation, markdown files, and other repository content
+- **Trigger**: User provides repository details in Integrations tab
+- **Progression**: Input owner/repo/branch → Validate access → Fetch text files recursively → Chunk content → Generate embeddings → Index documents
+- **Success criteria**: All text files successfully ingested; repository structure preserved; source links maintained
+
+### Website Scraping
+- **Functionality**: Crawl and extract content from websites with configurable depth and page limits
+- **Purpose**: Build knowledge bases from documentation sites, blogs, and web content
+- **Trigger**: User provides website URL and configuration in Integrations tab
+- **Progression**: Input URL → Configure depth/limits → Validate accessibility → Crawl pages → Extract text → Remove scripts/nav/footer → Chunk content → Index documents
+- **Success criteria**: Pages scraped within limits; clean text extraction; proper URL normalization; source links maintained
+
+### Dropbox Integration
+- **Functionality**: Sync and index text files from Dropbox folders using OAuth access tokens
+- **Purpose**: Enable knowledge base creation from user's cloud-stored documents
+- **Trigger**: User provides Dropbox access token in Integrations tab
+- **Progression**: Input token → Validate connection → List files recursively → Filter text files → Download content → Chunk and index → Maintain sync metadata
+- **Success criteria**: All text files ingested; folder structure tracked; source paths preserved
+
+### OneDrive Integration
+- **Functionality**: Sync and index files from OneDrive using Microsoft Graph API
+- **Purpose**: Enable knowledge base creation from Microsoft cloud storage
+- **Trigger**: User provides OneDrive access token in Integrations tab
+- **Progression**: Input token → Validate Graph API access → Traverse folders → Filter text files → Download content → Chunk and index → Track item IDs
+- **Success criteria**: Files successfully ingested; Microsoft Graph API properly utilized; source metadata maintained
+
+
 ## Edge Case Handling
 - **Query Ambiguity**: Classification agent identifies unclear queries and prompts for clarification
 - **Retrieval Failures**: Automatic fallback from Azure to local search with transparent user notification
@@ -125,6 +154,14 @@ The application implements production-ready agentic RAG patterns including query
 - **Embedding Drift**: Version-based tracking prevents outdated embeddings; automatic invalidation on version mismatch
 - **Concurrent Refresh Operations**: Progress tracking prevents duplicate refresh operations on same documents
 - **Cache Pressure**: Adaptive TTL shortening for rarely-accessed entries to manage storage efficiently
+- **GitHub Rate Limiting**: Automatic detection and user guidance for providing personal access tokens
+- **Private Repository Access**: Token-based authentication support with secure storage
+- **Website Robots.txt**: Respect crawling restrictions and provide user warnings
+- **Broken Links**: Skip and log inaccessible pages during website scraping
+- **OAuth Token Expiry**: Clear error messages prompting users to refresh tokens for Dropbox/OneDrive
+- **Large Repository Ingestion**: Progress indicators and ability to specify path filters
+- **Binary File Detection**: Automatic filtering to prevent ingestion of non-text files
+- **Duplicate Sources**: Detection and user notification when same content exists from multiple sources
 
 ## Design Direction
 The design should feel professional and intelligent, showcasing the sophisticated agentic reasoning happening behind the scenes while remaining approachable. The interface should make visible the agent decision-making process through thoughtful status indicators and reasoning displays, conveying transparency and building user trust in AI decision-making.
@@ -158,9 +195,9 @@ Animations should convey intelligent system behavior and agent activity, emphasi
 - **Hierarchy of Movement**: Query classification indicators, agent workflow progression, retrieval strategy selection, and validation states deserve primary animation focus; subtle pulsing for active agent thinking; smooth transitions between workflow stages
 
 ## Component Selection
-- **Components**: Cards for agent workflow display and scaling metrics, Timeline for multi-step reasoning visualization, Progress with agent stage indicators and refresh operations, Tabs for feature organization (Query/Upload/Knowledge/Scaling/Azure), Alerts for agent decisions and refresh results, Badges for query complexity, retrieval strategy, cache status, and volatility levels, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown, Interactive buttons for suggested questions with cached indicators
-- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, suggested questions component with category badges and caching indicators, specialized loading states showing which agent is active, scaling dashboard with refresh progress and metrics visualization, cache invalidation history timeline, volatility-based color coding
-- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating/expanding), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded), suggested questions (clickable/loading/disabled/cached), refresh operations (idle/scanning/processing/completed), cache entries (fresh/stale/invalidated)
-- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success, Sparkle for query expansion, Question for clarification category, TreeStructure for related topics, Lightbulb for deeper insights, ArrowsOutSimple for broader context, Lightning for cached results, Database for embeddings, ArrowsClockwise for refresh, ChartBar for metrics, Trash for cleanup operations, Clock for TTL/age, Warning for high volatility
-- **Spacing**: Generous padding (1.5rem) for agent workflow cards and scaling dashboard, consistent gaps (1rem) for reasoning steps and metrics grids, tight spacing (0.5rem) for inline indicators and badges, extra space (2rem) between major workflow stages, comfortable spacing (0.5rem) between suggested questions, grid layouts (2-4 columns) for metrics display
-- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized, suggested questions display full width with stacked layout, scaling dashboard metrics collapse to single column, refresh operations show simplified progress
+- **Components**: Cards for agent workflow display, scaling metrics, and integration sources, Timeline for multi-step reasoning visualization, Progress with agent stage indicators and refresh operations, Tabs for feature organization (Query/Upload/Integrations/Knowledge/Scaling/Azure), Alerts for agent decisions, refresh results, and validation feedback, Badges for query complexity, retrieval strategy, cache status, volatility levels, and source type indicators, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown, Interactive buttons for suggested questions with cached indicators, Sliders for website scraping configuration (depth/pages)
+- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, suggested questions component with category badges and caching indicators, specialized loading states showing which agent is active, scaling dashboard with refresh progress and metrics visualization, cache invalidation history timeline, volatility-based color coding, integration source cards with validation states, source type badges with icons (GitHub/Website/Dropbox/OneDrive/Upload)
+- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating/expanding), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded), suggested questions (clickable/loading/disabled/cached), refresh operations (idle/scanning/processing/completed), cache entries (fresh/stale/invalidated), integration sources (validating/validated/ingesting/completed/error)
+- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success, Sparkle for query expansion, Question for clarification category, TreeStructure for related topics, Lightbulb for deeper insights, ArrowsOutSimple for broader context, Lightning for cached results, Database for embeddings, ArrowsClockwise for refresh, ChartBar for metrics, Trash for cleanup operations, Clock for TTL/age, Warning for high volatility, GithubLogo for GitHub source, Globe for website source, DropboxLogo for Dropbox source, MicrosoftOutlookLogo for OneDrive source, Upload for manual upload source, PlugsConnected for integrations tab
+- **Spacing**: Generous padding (1.5rem) for agent workflow cards, scaling dashboard, and integration cards, consistent gaps (1rem) for reasoning steps and metrics grids, tight spacing (0.5rem) for inline indicators and badges, extra space (2rem) between major workflow stages, comfortable spacing (0.5rem) between suggested questions, grid layouts (2-4 columns) for integration tabs and metrics display
+- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized, suggested questions display full width with stacked layout, scaling dashboard metrics collapse to single column, refresh operations show simplified progress, integration tabs stack vertically with single-column forms

@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { FileText, Trash, Clock, CloudArrowUp, CheckCircle, XCircle, CircleNotch } from '@phosphor-icons/react'
+import { FileText, Trash, Clock, CloudArrowUp, CheckCircle, XCircle, CircleNotch, GithubLogo, Globe, DropboxLogo, MicrosoftOutlookLogo, Upload } from '@phosphor-icons/react'
 import { Document } from '@/types'
 import { formatFileSize, formatDate } from '@/lib/rag'
 import { azureServiceManager } from '@/lib/azure-service-manager'
@@ -14,6 +14,36 @@ interface DocumentListProps {
 }
 
 export function DocumentList({ documents, onDeleteDocument }: DocumentListProps) {
+  const getSourceIcon = (source?: string) => {
+    switch (source) {
+      case 'github':
+        return <GithubLogo size={14} />
+      case 'website':
+        return <Globe size={14} />
+      case 'dropbox':
+        return <DropboxLogo size={14} />
+      case 'onedrive':
+        return <MicrosoftOutlookLogo size={14} />
+      default:
+        return <Upload size={14} />
+    }
+  }
+
+  const getSourceLabel = (source?: string) => {
+    switch (source) {
+      case 'github':
+        return 'GitHub'
+      case 'website':
+        return 'Website'
+      case 'dropbox':
+        return 'Dropbox'
+      case 'onedrive':
+        return 'OneDrive'
+      default:
+        return 'Upload'
+    }
+  }
+
   const getProcessingStatusBadge = (document: Document) => {
     if (!azureServiceManager.isConfigured()) {
       return (
@@ -104,8 +134,22 @@ export function DocumentList({ documents, onDeleteDocument }: DocumentListProps)
                     <Badge variant="outline" className="text-xs">
                       {document.chunks.length} chunk{document.chunks.length !== 1 ? 's' : ''}
                     </Badge>
+                    <Badge variant="secondary" className="text-xs flex items-center gap-1">
+                      {getSourceIcon(document.source)}
+                      {getSourceLabel(document.source)}
+                    </Badge>
                     {getProcessingStatusBadge(document)}
                   </div>
+                  {document.sourceUrl && (
+                    <a 
+                      href={document.sourceUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-xs text-primary hover:underline mt-1 block"
+                    >
+                      View source →
+                    </a>
+                  )}
                   {document.errorMessage && (
                     <p className="text-xs text-red-500 mt-1">
                       Error: {document.errorMessage}

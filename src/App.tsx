@@ -6,8 +6,9 @@ import { DocumentList } from '@/components/DocumentList'
 import { QueryInterface } from '@/components/QueryInterface'
 import { AzureConfiguration } from '@/components/AzureConfiguration'
 import { ScalingDashboard } from '@/components/ScalingDashboard'
+import { Integrations } from '@/components/Integrations'
 import { Document, AzureConfig } from '@/types'
-import { Brain, FileText, ChatCircle, CloudArrowUp, ChartBar } from '@phosphor-icons/react'
+import { Brain, FileText, ChatCircle, CloudArrowUp, ChartBar, PlugsConnected } from '@phosphor-icons/react'
 import { azureServiceManager } from '@/lib/azure-service-manager'
 import { cacheManager } from '@/lib/cache-manager'
 
@@ -24,6 +25,10 @@ function App() {
 
   const handleDocumentUploaded = (newDocument: Document) => {
     setDocuments((prev = []) => [...prev, newDocument])
+  }
+
+  const handleDocumentsIngested = (newDocuments: Document[]) => {
+    setDocuments((prev = []) => [...prev, ...newDocuments])
   }
 
   const handleDeleteDocument = async (documentId: string) => {
@@ -55,7 +60,7 @@ function App() {
         </div>
 
         <Tabs defaultValue="query" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 max-w-3xl">
+          <TabsList className="grid w-full grid-cols-6 max-w-4xl">
             <TabsTrigger value="query" className="flex items-center gap-2">
               <ChatCircle size={16} />
               Query
@@ -63,6 +68,10 @@ function App() {
             <TabsTrigger value="upload" className="flex items-center gap-2">
               <FileText size={16} />
               Upload
+            </TabsTrigger>
+            <TabsTrigger value="integrations" className="flex items-center gap-2">
+              <PlugsConnected size={16} />
+              Integrations
             </TabsTrigger>
             <TabsTrigger value="knowledge" className="flex items-center gap-2">
               <Brain size={16} />
@@ -84,6 +93,10 @@ function App() {
 
           <TabsContent value="upload" className="space-y-6">
             <DocumentUpload onDocumentUploaded={handleDocumentUploaded} />
+          </TabsContent>
+
+          <TabsContent value="integrations" className="space-y-6">
+            <Integrations onDocumentsIngested={handleDocumentsIngested} />
           </TabsContent>
 
           <TabsContent value="knowledge" className="space-y-6">

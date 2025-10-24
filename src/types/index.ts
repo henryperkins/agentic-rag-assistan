@@ -9,6 +9,9 @@ export interface Document {
   azureIndexed?: boolean
   processingStatus?: 'pending' | 'processing' | 'completed' | 'error'
   errorMessage?: string
+  source?: 'upload' | 'github' | 'website' | 'dropbox' | 'onedrive'
+  sourceUrl?: string
+  sourceMetadata?: Record<string, any>
 }
 
 export interface DocumentChunk {
@@ -96,4 +99,41 @@ export interface AzureSearchDocument {
 export interface AzureSearchResult {
   value: AzureSearchDocument[]
   count?: number
+}
+
+export interface GitHubRepo {
+  owner: string
+  repo: string
+  branch?: string
+  path?: string
+  token?: string
+}
+
+export interface WebsiteConfig {
+  url: string
+  maxDepth?: number
+  maxPages?: number
+  includePatterns?: string[]
+  excludePatterns?: string[]
+}
+
+export interface DropboxConfig {
+  accessToken: string
+  path?: string
+}
+
+export interface OneDriveConfig {
+  accessToken: string
+  path?: string
+}
+
+export interface IntegrationSource {
+  id: string
+  type: 'github' | 'website' | 'dropbox' | 'onedrive'
+  name: string
+  config: GitHubRepo | WebsiteConfig | DropboxConfig | OneDriveConfig
+  lastSynced?: string
+  documentCount: number
+  status: 'active' | 'syncing' | 'error' | 'paused'
+  errorMessage?: string
 }
