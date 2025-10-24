@@ -26,6 +26,13 @@ The application implements production-ready agentic RAG patterns including query
 - **Progression**: Complex query → Sub-query generation → Parallel retrieval → Context aggregation → Unified response
 - **Success criteria**: Complex queries answered with information from multiple document sections
 
+### Query Expansion Agent
+- **Functionality**: Analyze query context and document content to suggest related questions users might want to explore
+- **Purpose**: Help users discover relevant information and explore the knowledge base more effectively
+- **Trigger**: After response generation (in agentic mode)
+- **Progression**: Response generated → Analyze sources and documents → Generate 4 related questions (clarification/related/deeper/broader) → Display as interactive suggestions
+- **Success criteria**: Relevant suggestions that encourage knowledge exploration; 80%+ user engagement with suggested questions
+
 ### Routing Agent
 - **Functionality**: Intelligently select between vector search, keyword search, or hybrid retrieval strategies
 - **Purpose**: Match retrieval method to query characteristics for optimal results
@@ -126,9 +133,9 @@ Animations should convey intelligent system behavior and agent activity, emphasi
 - **Hierarchy of Movement**: Query classification indicators, agent workflow progression, retrieval strategy selection, and validation states deserve primary animation focus; subtle pulsing for active agent thinking; smooth transitions between workflow stages
 
 ## Component Selection
-- **Components**: Cards for agent workflow display, Timeline for multi-step reasoning visualization, Progress with agent stage indicators, Tabs for feature organization, Alerts for agent decisions and warnings, Badges for query complexity and retrieval strategy, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown
-- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, specialized loading states showing which agent is active
-- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded)
-- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success
-- **Spacing**: Generous padding (1.5rem) for agent workflow cards, consistent gaps (1rem) for reasoning steps, tight spacing (0.5rem) for inline indicators, extra space (2rem) between major workflow stages
-- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized
+- **Components**: Cards for agent workflow display, Timeline for multi-step reasoning visualization, Progress with agent stage indicators, Tabs for feature organization, Alerts for agent decisions and warnings, Badges for query complexity and retrieval strategy, Accordions for reasoning transparency and source citations, Collapsible sections for sub-query breakdown, Interactive buttons for suggested questions
+- **Customizations**: Agent workflow visualization component, query classification indicator, reasoning step timeline, retrieval strategy selector with visual feedback, critic validation display, suggested questions component with category badges and relevance scoring, specialized loading states showing which agent is active
+- **States**: Query interface (idle/classifying/planning/retrieving/generating/validating/expanding), agent cards (thinking/acting/complete/error), document processing (analyzing/chunking/embedding/indexing), configuration (connected/disconnected/degraded), suggested questions (clickable/loading/disabled)
+- **Icon Selection**: Brain for AI reasoning, Route for query routing, Tree for query decomposition, MagnifyingGlass for retrieval, Shield for validation/critic, Cloud for Azure services, Check for validation success, Sparkle for query expansion, Question for clarification category, TreeStructure for related topics, Lightbulb for deeper insights, ArrowsOutSimple for broader context
+- **Spacing**: Generous padding (1.5rem) for agent workflow cards, consistent gaps (1rem) for reasoning steps, tight spacing (0.5rem) for inline indicators, extra space (2rem) between major workflow stages, comfortable spacing (0.5rem) between suggested questions
+- **Mobile**: Agent workflow timeline becomes vertical, reasoning steps stack with full width, query interface adapts with collapsible agent details, configuration forms single-column, document cards stack with essential info prioritized, suggested questions display full width with stacked layout

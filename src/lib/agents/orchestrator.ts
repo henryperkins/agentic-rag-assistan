@@ -4,6 +4,7 @@ import { QueryPlannerAgent, QueryPlan } from './query-planner'
 import { RoutingAgent, RoutingDecision } from './routing-agent'
 import { CriticAgent, ValidationResult } from './critic-agent'
 import { ReActAgent, ReActResult } from './react-agent'
+import { QueryExpansionAgent, QueryExpansion } from './query-expansion'
 import { findRelevantChunks, generateResponse } from '../rag'
 import { azureServiceManager } from '../azure-service-manager'
 
@@ -23,6 +24,7 @@ export interface AgenticRAGResult {
   plan?: QueryPlan
   validation?: ValidationResult
   refinement?: ReActResult
+  expansion?: QueryExpansion
   workflow: AgentWorkflowStep[]
   totalDuration: number
 }
@@ -33,6 +35,7 @@ export class AgenticOrchestrator {
   private routingAgent = new RoutingAgent()
   private criticAgent = new CriticAgent()
   private reactAgent = new ReActAgent()
+  private expansionAgent = new QueryExpansionAgent()
 
   async processQuery(
     query: string,
@@ -111,6 +114,13 @@ export class AgenticOrchestrator {
       }
     }
 
+    const expansion = await this.executeStep(
+      workflow,
+      'Expansion',
+      'Generate related questions',
+      () => this.expansionAgent.expandQuery(query, documents, allSources)
+    )
+
     const totalDuration = Date.now() - startTime
 
     return {
@@ -121,6 +131,7 @@ export class AgenticOrchestrator {
       plan,
       validation,
       refinement,
+      expansion,
       workflow,
       totalDuration
     }

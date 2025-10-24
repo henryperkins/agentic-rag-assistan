@@ -11,6 +11,7 @@ import { Document, ChatMessage, Source } from '@/types'
 import { findRelevantChunks, generateResponse } from '@/lib/rag'
 import { AgenticOrchestrator, AgenticRAGResult } from '@/lib/agents'
 import { AgentWorkflowVisualizer } from './AgentWorkflowVisualizer'
+import { SuggestedQuestions } from './SuggestedQuestions'
 
 interface QueryInterfaceProps {
   documents: Document[]
@@ -31,15 +32,22 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
     e.preventDefault()
     if (!query.trim() || loading) return
 
+    await executeQuery(query)
+  }
+
+  const executeQuery = async (queryText: string) => {
+    if (!queryText.trim() || loading) return
+
     const userMessage: ExtendedChatMessage = {
       id: `msg-${Date.now()}-user`,
       type: 'user',
-      content: query,
+      content: queryText,
       timestamp: new Date().toISOString()
     }
 
     setMessages(prev => [...prev, userMessage])
     setLoading(true)
+    setQuery('')
 
     try {
       let sources: Source[]
@@ -47,12 +55,12 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
       let agenticResult: AgenticRAGResult | undefined
 
       if (agenticMode) {
-        agenticResult = await orchestrator.processQuery(query, documents)
+        agenticResult = await orchestrator.processQuery(queryText, documents)
         sources = agenticResult.sources
         response = agenticResult.response
       } else {
-        sources = await findRelevantChunks(query, documents)
-        response = await generateResponse(query, sources)
+        sources = await findRelevantChunks(queryText, documents)
+        response = await generateResponse(queryText, sources)
       }
 
       const assistantMessage: ExtendedChatMessage = {
@@ -76,8 +84,11 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
       setMessages(prev => [...prev, errorMessage])
     } finally {
       setLoading(false)
-      setQuery('')
     }
+  }
+
+  const handleSuggestedQuestionSelect = (question: string) => {
+    executeQuery(question)
   }
 
   const formatTime = (timestamp: string) => {
@@ -203,6 +214,16 @@ export function QueryInterface({ documents }: QueryInterfaceProps) {
                         </div>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {message.agenticResult?.expansion && message.agenticResult.expansion.suggestedQuestions.length > 0 && (
+                  <div className="mt-4">
+                    <SuggestedQuestions
+                      questions={message.agenticResult.expansion.suggestedQuestions}
+                      onQuestionSelect={handleSuggestedQuestionSelect}
+                      loading={loading}
+                    />
                   </div>
                 )}
 
